@@ -769,11 +769,11 @@ export class AnalyticsPluginTests extends AITestClass {
                 const trackStub = this.sandbox.stub(core, "track");
 
                 this.setLocationHref("https://example.com/checkout");
-                window.dispatchEvent(createDomEvent("locationchange"));
                 pageName = "Checkout";
-                Assert.equal(0, callback.callCount, "Callback waits for the scheduled page view");
+                window.dispatchEvent(createDomEvent("locationchange"));
+                Assert.equal(1, callback.callCount, "Callback captures the route before the delayed page view");
                 this.clock.tick(appInsights.autoRoutePVDelay);
-                Assert.equal("Checkout", trackStub.lastCall.args[0].baseData.name, "Route name is resolved at tracking time");
+                Assert.equal("Checkout", trackStub.lastCall.args[0].baseData.name, "Delayed page view retains the route name");
 
                 this.setLocationHref("https://example.com/confirmation");
                 pageName = "Confirmation";
@@ -790,6 +790,141 @@ export class AnalyticsPluginTests extends AITestClass {
                 window.dispatchEvent(createDomEvent("locationchange"));
                 this.clock.tick(appInsights.autoRoutePVDelay);
                 Assert.equal("Updated route callback", trackStub.lastCall.args[0].baseData.name, "Routes honor runtime updates");
+            }
+        });
+
+        this.testCase({
+            name: "PageName callback: overlapping SPA navigations retain their own names and URLs",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                const initialUri = "https://example.com/initial";
+                const checkoutUri = "https://example.com/checkout";
+                const confirmationUri = "https://example.com/confirmation";
+                setEnableEnvMocks(true);
+                this.setLocationHref(initialUri);
+                const appInsights = new AnalyticsPlugin();
+                const callback = this.sandbox.spy(() => getLocation(true).href === checkoutUri ? "Checkout" : "Confirmation");
+                mockPerformance();
+                this.onDone(() => core.unload(false));
+                core.initialize({
+                    instrumentationKey: "ikey",
+                    extensionConfig: {
+                        [AnalyticsPluginIdentifier]: { enableAutoRouteTracking: true, callback: { pageName: callback } }
+                    }
+                }, [appInsights, new ChannelPlugin()]);
+                const trackStub = this.sandbox.stub(core, "track");
+
+                this.setLocationHref(checkoutUri);
+                window.dispatchEvent(createDomEvent("locationchange"));
+                this.clock.tick(200);
+                this.setLocationHref(confirmationUri);
+                window.dispatchEvent(createDomEvent("popstate"));
+                Assert.equal(0, trackStub.callCount, "Both page views remain delayed");
+
+                this.clock.tick(appInsights.autoRoutePVDelay - 200);
+                Assert.equal(1, trackStub.callCount, "First page view keeps its original deadline");
+                Assert.equal("Checkout", trackStub.firstCall.args[0].baseData.name, "First page keeps its route name");
+                Assert.equal(checkoutUri, trackStub.firstCall.args[0].baseData.uri, "First page keeps its route URL");
+                Assert.equal(initialUri, trackStub.firstCall.args[0].baseData.refUri, "First page keeps its referrer");
+
+                this.clock.tick(200);
+                Assert.equal(2, trackStub.callCount, "Both page views are emitted");
+                Assert.equal("Confirmation", trackStub.lastCall.args[0].baseData.name, "Second page keeps its route name");
+                Assert.equal(confirmationUri, trackStub.lastCall.args[0].baseData.uri, "Second page keeps its route URL");
+                Assert.equal(checkoutUri, trackStub.lastCall.args[0].baseData.refUri, "Second page keeps its referrer");
+                Assert.equal(2, callback.callCount, "Callback runs only once per navigation");
+            }
+        });
+
+        this.testCase({
+            name: "PageName callback: queued SPA names retain fallbacks across callback updates",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                const appInsights = new AnalyticsPlugin();
+                const title = document.title;
+                const firstUri = "https://example.com/empty";
+                const secondUri = "https://example.com/throw";
+                const thirdUri = "https://example.com/updated";
+                setEnableEnvMocks(true);
+                this.setLocationHref("https://example.com/initial");
+                const callback = this.sandbox.spy(() => {
+                    if (getLocation(true).href === firstUri) {
+                        return "";
+                    }
+                    throw new Error("Callback failed");
+                });
+                mockPerformance();
+                this.onDone(() => {
+                    core.unload(false);
+                    document.title = title;
+                });
+                core.initialize({
+                    instrumentationKey: "ikey",
+                    extensionConfig: {
+                        [AnalyticsPluginIdentifier]: { enableAutoRouteTracking: true, callback: { pageName: callback } }
+                    }
+                }, [appInsights, new ChannelPlugin()]);
+                const trackStub = this.sandbox.stub(core, "track");
+
+                document.title = "Empty callback page";
+                this.setLocationHref(firstUri);
+                window.dispatchEvent(createDomEvent("locationchange"));
+                this.clock.tick(200);
+                document.title = "Throwing callback page";
+                this.setLocationHref(secondUri);
+                window.dispatchEvent(createDomEvent("popstate"));
+                this.clock.tick(200);
+
+                const updatedCallback = this.sandbox.spy(() => "Updated callback page");
+                const config = core.config.extensionConfig[AnalyticsPluginIdentifier] as IAnalyticsConfig;
+                config.callback.pageName = updatedCallback;
+                this.clock.tick(1);
+                this.setLocationHref(thirdUri);
+                window.dispatchEvent(createDomEvent("locationchange"));
+                document.title = "Later document title";
+                Assert.equal(0, trackStub.callCount, "No page views are sent before their deadlines");
+                this.clock.tick(appInsights.autoRoutePVDelay);
+
+                Assert.equal(3, trackStub.callCount, "Failed callbacks never drop queued page views");
+                Assert.equal("Empty callback page", trackStub.args[0][0].baseData.name, "Empty result retains its title fallback");
+                Assert.equal(firstUri, trackStub.args[0][0].baseData.uri, "Empty result retains its route URL");
+                Assert.equal("Throwing callback page", trackStub.args[1][0].baseData.name, "Exception retains its title fallback");
+                Assert.equal(secondUri, trackStub.args[1][0].baseData.uri, "Exception retains its route URL");
+                Assert.equal("Updated callback page", trackStub.args[2][0].baseData.name, "New navigation uses updated callback");
+                Assert.equal(thirdUri, trackStub.args[2][0].baseData.uri, "Updated callback retains its route URL");
+                Assert.equal(2, callback.callCount, "Original callback is not retried by delayed tracking");
+                Assert.equal(1, updatedCallback.callCount, "Updated callback only handles its own navigation");
+            }
+        });
+
+        this.testCase({
+            name: "PageName callback: SPA tracking without a callback still waits for document title updates",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                const appInsights = new AnalyticsPlugin();
+                const title = document.title;
+                setEnableEnvMocks(true);
+                this.setLocationHref("https://example.com/initial");
+                mockPerformance();
+                this.onDone(() => {
+                    core.unload(false);
+                    document.title = title;
+                });
+                core.initialize({
+                    instrumentationKey: "ikey",
+                    extensionConfig: { [AnalyticsPluginIdentifier]: { enableAutoRouteTracking: true } }
+                }, [appInsights, new ChannelPlugin()]);
+                const trackStub = this.sandbox.stub(core, "track");
+
+                this.setLocationHref("https://example.com/checkout");
+                window.dispatchEvent(createDomEvent("locationchange"));
+                document.title = "Updated document title";
+                this.clock.tick(appInsights.autoRoutePVDelay);
+                Assert.equal(1, trackStub.callCount, "Page view is emitted after the route delay");
+                Assert.equal("Updated document title", trackStub.firstCall.args[0].baseData.name, "Delayed title lookup is unchanged");
             }
         });
 

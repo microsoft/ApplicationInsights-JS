@@ -850,9 +850,25 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
                             _self.core.setTraceCtx(newContext);
                         }
 
+                        let pageView: IPageViewTelemetry;
+                        let callback = _extConfig && _extConfig.callback;
+                        if (callback && isFunction(callback.pageName)) {
+                            // Snapshot this route before another navigation can change the callback's result.
+                            let doc = getDocument();
+                            pageView = { name: doc && doc.title || "", uri: _currUri, refUri: _prevUri, properties: { duration: 0 } };
+                            try {
+                                let name = callback.pageName();
+                                if (isString(name) && name) {
+                                    pageView.name = name;
+                                }
+                            } catch (e) {
+                                // Use the document title if the callback fails.
+                            }
+                        }
+
                         // Single page view tracking call for all scenarios
                         scheduleTimeout(((uri: string) => {
-                            _self.trackPageView({ refUri: uri, properties: { duration: 0 } });
+                            _self.trackPageView(pageView || { refUri: uri, properties: { duration: 0 } });
                         }).bind(_self, _prevUri), _self.autoRoutePVDelay);
                     }
                 }

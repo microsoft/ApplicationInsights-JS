@@ -10,6 +10,7 @@ export interface IValueCallback {
     /**
      * Synchronous callback to derive the page name when trackPageView is called without a string name.
      * Also applies to automatically tracked SPA route changes. Explicit names, including empty strings, take precedence.
+    * For automatic SPA page views, the callback runs when the route changes, before the delayed page view is sent.
      * If the callback throws or returns anything other than a non-empty string, the document title is used instead.
      */
     pageName?: () => string;

@@ -36,6 +36,7 @@ appInsights.loadAppInsights();
 In this example, the SDK records `/checkout` page views as `Checkout` and other page views as `Store`.
 
 - Enable `enableAutoRouteTracking` to use the callback for automatic SPA page views.
+- For automatic SPA page views, the SDK captures the callback name and URL when the route changes, before sending the delayed page view.
 - Provide `trackPageView({ name: "Custom page" })` to use a specific name for an individual page view.
 - Add, replace, or remove the callback at runtime through the Analytics extension configuration.
 - If the callback throws or returns an empty or non-string value, the SDK uses `document.title`.
