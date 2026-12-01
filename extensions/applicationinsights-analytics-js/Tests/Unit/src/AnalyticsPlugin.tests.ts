@@ -929,6 +929,54 @@ export class AnalyticsPluginTests extends AITestClass {
         });
 
         this.testCase({
+            name: "PageName callback: enabling a callback does not rename a queued SPA page view",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                const appInsights = new AnalyticsPlugin();
+                const title = document.title;
+                const callback = this.sandbox.spy(() => "Callback page");
+                setEnableEnvMocks(true);
+                this.setLocationHref("https://example.com/initial");
+                mockPerformance();
+                this.onDone(() => {
+                    core.unload(false);
+                    document.title = title;
+                });
+                core.initialize({
+                    instrumentationKey: "ikey",
+                    extensionConfig: { [AnalyticsPluginIdentifier]: { enableAutoRouteTracking: true } }
+                }, [appInsights, new ChannelPlugin()]);
+                const trackStub = this.sandbox.stub(core, "track");
+
+                document.title = "Cart title";
+                this.setLocationHref("https://example.com/cart");
+                window.dispatchEvent(createDomEvent("locationchange"));
+                this.clock.tick(200);
+                const config = core.config.extensionConfig[AnalyticsPluginIdentifier] as IAnalyticsConfig;
+                config.callback.pageName = callback;
+                this.clock.tick(1);
+                document.title = "Updated cart title";
+                Assert.equal(0, trackStub.callCount, "Page view still waits for the original deadline");
+                Assert.equal(0, callback.callCount, "Enabling the callback does not invoke it");
+                this.clock.tick(appInsights.autoRoutePVDelay - 201);
+
+                Assert.equal(1, trackStub.callCount, "Queued page view is collected without another navigation");
+                Assert.equal("Updated cart title", trackStub.firstCall.args[0].baseData.name, "Queued view keeps delayed title lookup");
+                Assert.equal(0, callback.callCount, "New callback is not applied to the queued navigation");
+
+                this.setLocationHref("https://example.com/checkout");
+                window.dispatchEvent(createDomEvent("locationchange"));
+                Assert.equal(1, callback.callCount, "Next navigation invokes the callback");
+                Assert.equal(1, trackStub.callCount, "Next page view still waits for its deadline");
+                this.clock.tick(appInsights.autoRoutePVDelay);
+                Assert.equal(2, trackStub.callCount, "Next navigation is collected");
+                Assert.equal("Callback page", trackStub.lastCall.args[0].baseData.name, "Next navigation uses the enabled callback");
+                Assert.equal(1, callback.callCount, "Callback runs only for the new navigation");
+            }
+        });
+
+        this.testCase({
             name: "PageName callback: generated performance telemetry keeps the resolved page name",
             useFakeTimers: true,
             test: () => {

@@ -868,7 +868,12 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
 
                         // Single page view tracking call for all scenarios
                         scheduleTimeout(((uri: string) => {
-                            _self.trackPageView(pageView || { refUri: uri, properties: { duration: 0 } });
+                            if (!pageView) {
+                                // Keep delayed title lookup without applying a callback enabled after this navigation.
+                                let doc = getDocument();
+                                pageView = { name: doc && doc.title || "", refUri: uri, properties: { duration: 0 } };
+                            }
+                            _self.trackPageView(pageView);
                         }).bind(_self, _prevUri), _self.autoRoutePVDelay);
                     }
                 }
