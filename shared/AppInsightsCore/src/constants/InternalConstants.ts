@@ -32,7 +32,7 @@ export const STR_PATH = "path";
 export const STR_NOT_DYNAMIC_ERROR = "Not dynamic - ";
 
 export const STR_REDACTED = "REDACTED";
-export const DEFAULT_SENSITIVE_PARAMS = ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature"];
+export const DEFAULT_SENSITIVE_PARAMS = ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token"];
 
 export const STR_DEFAULT_ENDPOINT_URL = "https://browser.events.data.microsoft.com/OneCollector/1.0/";
 export const STR_VERSION = "version";

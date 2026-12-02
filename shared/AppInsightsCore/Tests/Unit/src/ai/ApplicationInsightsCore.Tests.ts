@@ -2130,9 +2130,10 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 let config = {
                     redactUrls: false,
                 } as IConfiguration;
-                const url = "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue#section2";
+                const url = "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token#section2";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue#section2",
+                Assert.equal(redactedLocation, url,
                     "URL should not redact credentials and sensitive query parameters when redaction is disabled in config");
             }
         });
@@ -2247,10 +2248,19 @@ export class ApplicationInsightsCoreTests extends AITestClass {
             name: "FieldRedaction: should handle URLs with multiple query parameters to redact",
             test: () => {
                 let config = {} as IConfiguration;
-                const url = "https://example.com/path?sig=secret&X-Goog-Signature=anothersecret&AWSAccessKeyId=keyvalue&color=blue";
+                const url = "https://example.com/path?sig=secret&X-Goog-Signature=anothersecret&AWSAccessKeyId=keyvalue"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=key%2Fregion%2Fs3&X-Amz-Security-Token=token%2Bvalue&color=blue#section";
+                const expected = "https://example.com/path?sig=REDACTED&X-Goog-Signature=REDACTED&AWSAccessKeyId=REDACTED"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED&color=blue#section";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://example.com/path?sig=REDACTED&X-Goog-Signature=REDACTED&AWSAccessKeyId=REDACTED&color=blue",
+                Assert.equal(redactedLocation, expected,
                     "URL with multiple sensitive query parameters should have all sensitive parameters redacted");
+
+                config.redactUrls = false;
+                Assert.equal(fieldRedaction(url, config), url, "Disabling redaction at runtime preserves all query parameters");
+
+                config.redactUrls = true;
+                Assert.equal(fieldRedaction(url, config), expected, "Re-enabling redaction at runtime restores the defaults");
             }
         });
 
@@ -2289,9 +2299,12 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     redactQueryParams: ["auth_token"]
                 } as IConfiguration;
                 
-                const url = "https://example.com/path?sig=abc123&auth_token=12345&name=test";
+                const url = "https://example.com/path?sig=abc123&auth_token=12345&name=test"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expected = "https://example.com/path?sig=REDACTED&auth_token=REDACTED&name=test"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://example.com/path?sig=REDACTED&auth_token=REDACTED&name=test",
+                Assert.equal(redactedLocation, expected,
                     "URL with both default and custom sensitive parameters should have all redacted");
             }
         });
@@ -2304,10 +2317,13 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     redactQueryParams: ["authorize", "api_key"]
                 } as IConfiguration;
                 
-                const url = "https://username:password@example.com/path?auth_token=12345&authorize=secret";
+                const url = "https://username:password@example.com/path?auth_token=12345&authorize=secret"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expected = "https://REDACTED:REDACTED@example.com/path?auth_token=12345&authorize=REDACTED"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://REDACTED:REDACTED@example.com/path?auth_token=12345&authorize=REDACTED",
-                    "URL with custom sensitive parameters should be redacted when query redaction is not disabled");
+                Assert.equal(redactedLocation, expected,
+                    "Replacement redacts custom parameters and credentials without using default sensitive parameters");
             }
         });
 

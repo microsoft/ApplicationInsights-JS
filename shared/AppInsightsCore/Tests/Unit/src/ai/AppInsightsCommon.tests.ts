@@ -382,12 +382,20 @@ export class ApplicationInsightsTests extends AITestClass {
             test: () => {
                 // URLs with sensitive query parameters
                 let config = {} as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&normal=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&normal=value";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&normal=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=key%2Fregion%2Fs3&X-Amz-Security-Token=token%2Bvalue#section";
+                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&normal=value"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED#section";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);
                 Assert.equal(expectedRedactedUrl, result);
+
+                config.redactUrls = false;
+                Assert.equal(urlWithSensitiveParams, dataSanitizeUrl(this.logger, urlWithSensitiveParams, config));
+
+                config.redactUrls = true;
+                Assert.equal(expectedRedactedUrl, dataSanitizeUrl(this.logger, urlWithSensitiveParams, config));
             }
         });
         this.testCase({
@@ -398,8 +406,10 @@ export class ApplicationInsightsTests extends AITestClass {
                     redactUrls: UrlRedactionOptions.appendToDefault,
                     redactQueryParams: ["authorize", "api_key", "password"]
                 } as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&authorize=REDACTED";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&authorize=REDACTED"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);
@@ -415,8 +425,10 @@ export class ApplicationInsightsTests extends AITestClass {
                     redactUrls: UrlRedactionOptions.replaceDefault,
                     redactQueryParams: ["authorize", "api_key", "password"]
                 } as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=secret&authorize=REDACTED";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expectedRedactedUrl = "https://example.com/api?Signature=secret&authorize=REDACTED"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);
