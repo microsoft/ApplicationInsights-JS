@@ -22,6 +22,61 @@
 Application Insights SDK is a package that combines commonly used packages for Web scenarios.
 Refer to [our GitHub page](https://github.com/microsoft/applicationinsights-js) for more details on getting started.
 
+## Optional OS detection
+
+The full web SDK includes the [OS plugin](../extensions/applicationinsights-osplugin-js/README.md), but does not register it or collect
+OS information by default. To opt in, set `extensionConfig.OsPlugin.enabled` to `true` in the npm or SDK loader configuration:
+
+### NPM configuration
+
+```js
+const appInsights = new ApplicationInsights({
+	config: {
+		connectionString: "YOUR_CONNECTION_STRING",
+		extensionConfig: {
+			OsPlugin: { enabled: true }
+		}
+	}
+});
+appInsights.loadAppInsights();
+```
+
+### CDN loader configuration
+
+Keep the [SDK loader script](../README.md#snippet-setup-ignore-if-using-npm-setup) unchanged and pass the following options object as its
+configuration argument. This example defines loader options, not a standalone loader script:
+
+```js
+var snippetConfig = {
+	src: "https://js.monitor.azure.com/scripts/b/ai.3.gbl.min.js",
+	crossOrigin: "anonymous",
+	cfg: {
+		connectionString: "YOUR_CONNECTION_STRING",
+		extensionConfig: {
+			OsPlugin: { enabled: true }
+		}
+	}
+};
+```
+
+Use a full SDK CDN release that includes bundled OS detection. Older CDN builds do not support this automatic registration setting.
+Place `extensionConfig` inside the loader's `cfg`, not beside `src`. No additional plugin script or global `OsPlugin` constructor is needed.
+After initialization, for example in the loader's `onInit` callback, `sdk.getPlugin("OsPlugin")` returns the registered plugin wrapper;
+registration does not mean the asynchronous OS lookup has finished. Loading the CDN bundle alone does not enable collection.
+
+No separate OS plugin installation or entry in `extensions` is needed. A customer-supplied `OsPlugin` instance is retained instead of
+adding another instance, and existing manual registration continues to collect when `enabled` is unset.
+
+Set `appInsights.config.extensionConfig.OsPlugin.enabled = false` to stop collection dynamically. Pending telemetry is released without
+detected OS enrichment, and pending lookup results are ignored. Existing cache entries and telemetry already processed are not deleted.
+Setting the value back to `true` resumes collection. Resetting it to `undefined` removes an automatically registered plugin; for a manually
+registered plugin, an unset value preserves the existing collection behavior.
+
+Detection uses User-Agent Client Hints where available; unsupported or restricted browsers continue without enrichment. The plugin
+defaults to a 200 ms maximum wait for initial telemetry, caches results in session storage, and preserves its existing output format and
+customer-context precedence. `isStorageUseDisabled` disables caching, not collection. Explicitly set `enabled: false` to disable collection.
+The plugin code increases the full SDK bundle size even when collection is off. The lightweight web SDK is unchanged.
+
 ## V3.x Release Breaking changes
 
 - Removed ES3 / IE8 Support
@@ -34,12 +89,12 @@ See [Breaking Changes](https://microsoft.github.io/ApplicationInsights-JS/upgrad
 | Version | Full Size | Raw Minified | GZip Size
 |---------|-----------|--------------|-------------
 | [&lt;nightly3&gt;](https://github.com/microsoft/ApplicationInsights-JS/tree/main/AISKU)  | [![full size size](https://js.monitor.azure.com/nightly/ai.3-nightly3.js.svg)](https://js.monitor.azure.com/nightly/ai.3-nightly3.js.svg)| ![minified size size](https://js.monitor.azure.com/nightly/ai.3-nightly3.min.js.svg) | ![gzip size](https://js.monitor.azure.com/nightly/ai.3-nightly3.min.js.gzip.svg)
+| 3.4.6:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.6.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.6.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.6.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.6.min.js.gzip.svg)
 | 3.4.5:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.5.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.5.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.5.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.5.min.js.gzip.svg)
 | 3.4.4:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.4.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.4.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.4.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.4.min.js.gzip.svg)
 | 3.4.3:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.3.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.3.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.3.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.3.min.js.gzip.svg)
 | 3.4.2:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.2.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.2.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.2.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.2.min.js.gzip.svg)
 | 3.4.1:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.1.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.1.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.1.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.4.1.min.js.gzip.svg)
-| 3.4.0-beta:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.4.0-beta.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.4.0-beta.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.4.0-beta.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.3.11.min.js.gzip.svg)
 | 3.3.11:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.3.11.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.3.11.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.3.11.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.3.11.min.js.gzip.svg)
 | 3.3.10:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.3.10.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.3.10.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.3.10.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.3.10.min.js.gzip.svg)
 | 3.3.9:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.3.9.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.3.9.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.3.9.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.3.9.min.js.gzip.svg)
@@ -58,7 +113,6 @@ See [Breaking Changes](https://microsoft.github.io/ApplicationInsights-JS/upgrad
 | 3.1.2:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.1.2.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.1.2.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.1.2.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.1.2.min.js.gzip.svg)
 | 3.1.1:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.1.1.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.1.1.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.1.1.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.1.1.min.js.gzip.svg)
 | 3.1.0:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.1.0.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.1.0.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.1.0.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.1.0.min.js.gzip.svg)
-| 3.0.9:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.3.0.9.js.svg)](https://js.monitor.azure.com/scripts/b/ai.3.0.9.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.3.0.9.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.3.0.8.min.js.gzip.svg)
 | [<nightly>](https://github.com/microsoft/ApplicationInsights-JS/tree/master/AISKU)  | [![full size size](https://js.monitor.azure.com/nightly/ai.2-nightly.js.svg)](https://js.monitor.azure.com/nightly/ai.2-nightly.js.svg)| ![minified size size](https://js.monitor.azure.com/nightly/ai.2-nightly.min.js.svg) | ![gzip size](https://js.monitor.azure.com/nightly/ai.2-nightly.min.js.gzip.svg)
 | 2.8.18:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.2.8.18.js.svg)](https://js.monitor.azure.com/scripts/b/ai.2.8.18.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.2.8.18.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.2.8.18.min.js.gzip.svg)
 | 2.8.17:  | [![full size size](https://js.monitor.azure.com/scripts/b/ai.2.8.17.js.svg)](https://js.monitor.azure.com/scripts/b/ai.2.8.17.js.svg)| ![minified size size](https://js.monitor.azure.com/scripts/b/ai.2.8.17.min.js.svg) | ![gzip size](https://js.monitor.azure.com/scripts/b/ai.2.8.17.min.js.gzip.svg)
