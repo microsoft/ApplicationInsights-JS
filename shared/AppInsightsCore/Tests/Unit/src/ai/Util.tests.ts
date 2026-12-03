@@ -1,7 +1,7 @@
 import { Assert, AITestClass } from "@microsoft/ai-test-framework";
 import { setBypassLazyCache, strStartsWith } from "@nevware21/ts-utils";
 import { ICorrelationConfig } from "../../../../src/interfaces/ai/ICorrelationConfig";
-import { getIEVersion } from "../../../../src/utils/EnvUtils";
+import { getIEVersion, setEnableEnvMocks } from "../../../../src/utils/EnvUtils";
 import { uaDisallowsSameSiteNone } from "../../../../src/core/CookieMgr";
 import { correlationIdCanIncludeCorrelationHeader, AjaxHelperParseDependencyPath } from "../../../../src/utils/Util";
 import { createDomEvent } from "../../../../src/utils/DomHelperFuncs";
@@ -141,7 +141,10 @@ export class UtilTests extends AITestClass {
             name: "CorrelationidHelper: canIncludeCorrelationHeader returns false when destination cannot be determined without DOM",
             test: () => {
                 const origCreateElement = document.createElement;
+                const origMockLocation = (window as any).__mockLocation;
                 document.createElement = null;
+                setEnableEnvMocks(true);
+                (window as any).__mockLocation = {} as Location;
 
                 let relResultWithCurrent: boolean;
                 let relResultNoCurrent: boolean;
@@ -161,6 +164,12 @@ export class UtilTests extends AITestClass {
                     emptyAuthResult = correlationIdCanIncludeCorrelationHeader(emptyConfig, "https:///path?target=https://embedded.example.com", "current.example");
                 } finally {
                     document.createElement = origCreateElement;
+                    if (origMockLocation !== undefined) {
+                        (window as any).__mockLocation = origMockLocation;
+                    } else {
+                        delete (window as any).__mockLocation;
+                    }
+                    setEnableEnvMocks(false);
                 }
 
                 Assert.equal(false, relResultWithCurrent);
@@ -168,6 +177,77 @@ export class UtilTests extends AITestClass {
                 Assert.equal(false, relCorsResult);
                 Assert.equal(false, embeddedQueryResult);
                 Assert.equal(false, emptyAuthResult);
+            }
+        });
+
+        this.testCase({
+            name: "CorrelationidHelper: resolves relative URLs against Worker base URL without DOM",
+            test: () => {
+                const origCreateElement = document.createElement;
+                const origMockLocation = (window as any).__mockLocation;
+                document.createElement = null;
+                setEnableEnvMocks(true);
+                (window as any).__mockLocation = {
+                    href: "https://worker.example.com:8443/workers/app.js",
+                    protocol: "https:",
+                    host: "worker.example.com:8443"
+                } as Location;
+
+                let sameOriginRel: boolean;
+                let sameOriginNoLeadingSlash: boolean;
+                let mismatchRel: boolean;
+                let excludedRel: boolean;
+                let embeddedTargetRel: boolean;
+                let protocolRelSameCorsOff: boolean;
+                let protocolRelCorsOn: boolean;
+                let emptyAuthCorsOn: boolean;
+                let emptyPortNoDom: boolean;
+                let unresolvableBaseRel: boolean;
+
+                try {
+                    const emptyConfig = {} as ICorrelationConfig;
+                    const corsConfig = { enableCorsCorrelation: true } as ICorrelationConfig;
+                    const excludedConfig = {
+                        enableCorsCorrelation: true,
+                        correlationHeaderExcludedDomains: ["worker.example.com*"]
+                    } as ICorrelationConfig;
+                    const embeddedAllowConfig = {
+                        enableCorsCorrelation: true,
+                        correlationHeaderDomains: ["embedded.example.com"]
+                    } as ICorrelationConfig;
+
+                    sameOriginRel = correlationIdCanIncludeCorrelationHeader(emptyConfig, "/api/data", "worker.example.com:8443");
+                    sameOriginNoLeadingSlash = correlationIdCanIncludeCorrelationHeader(emptyConfig, "api/data", "worker.example.com:8443");
+                    mismatchRel = correlationIdCanIncludeCorrelationHeader(emptyConfig, "/api/data", "other.example.com");
+                    excludedRel = correlationIdCanIncludeCorrelationHeader(excludedConfig, "/api/data", "worker.example.com:8443");
+                    embeddedTargetRel = correlationIdCanIncludeCorrelationHeader(embeddedAllowConfig, "/proxy?target=https://embedded.example.com", "worker.example.com:8443");
+                    protocolRelSameCorsOff = correlationIdCanIncludeCorrelationHeader(emptyConfig, "//other.example.com/api", "worker.example.com:8443");
+                    protocolRelCorsOn = correlationIdCanIncludeCorrelationHeader(corsConfig, "//other.example.com/api", "worker.example.com:8443");
+                    emptyAuthCorsOn = correlationIdCanIncludeCorrelationHeader(corsConfig, "https:///path?target=https://embedded.example.com", "worker.example.com:8443");
+                    emptyPortNoDom = correlationIdCanIncludeCorrelationHeader(emptyConfig, "https://app.example.test:/api", "app.example.test");
+
+                    (window as any).__mockLocation = { href: "about:blank" } as Location;
+                    unresolvableBaseRel = correlationIdCanIncludeCorrelationHeader(corsConfig, "/api/data", "worker.example.com:8443");
+                } finally {
+                    document.createElement = origCreateElement;
+                    if (origMockLocation !== undefined) {
+                        (window as any).__mockLocation = origMockLocation;
+                    } else {
+                        delete (window as any).__mockLocation;
+                    }
+                    setEnableEnvMocks(false);
+                }
+
+                Assert.equal(true, sameOriginRel, "Root-relative path should resolve against Worker base URL");
+                Assert.equal(true, sameOriginNoLeadingSlash, "Relative path should resolve against Worker base URL");
+                Assert.equal(false, mismatchRel, "Same-origin check should still reject mismatched currentHost");
+                Assert.equal(false, excludedRel, "Excluded domain check should apply to resolved Worker host");
+                Assert.equal(false, embeddedTargetRel, "Embedded query URL should not match allowlist when resolved host is Worker host");
+                Assert.equal(false, protocolRelSameCorsOff, "Protocol-relative cross-origin URL should be rejected when CORS correlation is off");
+                Assert.equal(true, protocolRelCorsOn, "Protocol-relative URL should resolve host when CORS correlation is on");
+                Assert.equal(false, emptyAuthCorsOn, "Empty-authority URL with explicit scheme should remain rejected");
+                Assert.equal(true, emptyPortNoDom, "URL with empty port should treat port as omitted");
+                Assert.equal(false, unresolvableBaseRel, "Unresolvable base URL should still omit correlation headers");
             }
         });
 
@@ -291,6 +371,12 @@ export class UtilTests extends AITestClass {
                 Assert.equal("outer.example.com", urlParseHost("https://outer.example.com/proxy?target=https://embedded.example.com:8080/endpoint"));
                 Assert.equal("outer.example.com:4433", urlParseHost("https://outer.example.com:4433/proxy?target=https://embedded.example.com:8080/endpoint", true));
                 Assert.equal("", urlParseHost("/path/to/proxy?target=https://embedded.example.com:8080/endpoint"));
+
+                // Empty port should be treated as omitted
+                Assert.equal("app.example.test", urlParseHost("https://app.example.test:/api"));
+                Assert.equal("app.example.test", urlParseHost("https://app.example.test:/api", true));
+                Assert.equal("[::1]", urlParseHost("https://[::1]:/api", true));
+                Assert.equal("app.example.test", urlParseHost("https://app.example.test:", true));
             }
         });
 
@@ -383,6 +469,14 @@ export class UtilTests extends AITestClass {
                 Assert.equal("outer.example.com:4433", urlParseFullHost("https://outer.example.com:4433/proxy?target=https://embedded.example.com:8080/endpoint", true));
                 Assert.equal(null, urlParseFullHost("/path/to/proxy?target=https://embedded.example.com:8080/endpoint"));
                 Assert.equal(null, urlParseFullHost("https:///path?target=https://embedded.example.com:8080/endpoint"));
+
+                // Empty port should be treated as omitted
+                Assert.equal("app.example.test", urlParseFullHost("https://app.example.test:/api"));
+                Assert.equal("app.example.test", urlParseFullHost("https://app.example.test:/api", false));
+                Assert.equal("app.example.test", urlParseFullHost("https://app.example.test:/api", true));
+                Assert.equal("[::1]", urlParseFullHost("https://[::1]:/api", true));
+                Assert.equal("app.example.test", urlParseFullHost("https://app.example.test:", true));
+                Assert.equal(null, urlParseFullHost("https://app.example.test:abc/api", true));
             }
         });
 
