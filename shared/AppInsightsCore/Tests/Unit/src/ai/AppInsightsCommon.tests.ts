@@ -2,7 +2,7 @@ import { strRepeat } from "@nevware21/ts-utils";
 import { Assert, AITestClass } from "@microsoft/ai-test-framework";
 import { DiagnosticLogger } from "../../../../src/diagnostics/DiagnosticLogger";
 import { IConfiguration } from "../../../../src/interfaces/ai/IConfiguration";
-import { dataSanitizeInput, dataSanitizeKey, dataSanitizeMessage, DataSanitizerValues, dataSanitizeString, dataSanitizeUrl } from "../../../../src/telemetry/ai/Common/DataSanitizer";
+import { dataSanitizeInput, dataSanitizeKey, dataSanitizeKeyAndAddUniqueness, dataSanitizeMessage, DataSanitizerValues, dataSanitizeString, dataSanitizeUrl } from "../../../../src/telemetry/ai/Common/DataSanitizer";
 import { UrlRedactionOptions } from "../../../../src/enums/ai/UrlRedactionOptions"
 
 export class ApplicationInsightsTests extends AITestClass {
@@ -223,6 +223,41 @@ export class ApplicationInsightsTests extends AITestClass {
                 Assert.equal(1, loggerStub.callCount);
 
                 loggerStub.restore();
+            }
+        });
+
+        this.testCase({
+            name: 'DataSanitizerTests: truncation does not split surrogate pairs',
+            test: () => {
+                const MAX_NAME_LENGTH = DataSanitizerValues.MAX_NAME_LENGTH;
+                const MAX_STRING_LENGTH = DataSanitizerValues.MAX_STRING_LENGTH;
+                const MAX_MESSAGE_LENGTH = DataSanitizerValues.MAX_MESSAGE_LENGTH;
+                const emoji = "\uD83D\uDE00";
+                const hasLoneSurrogate = (value: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value);
+
+                // The pair straddles the limit, so it must be dropped entirely
+                const name = strRepeat("a", MAX_NAME_LENGTH - 1) + emoji + "b";
+                const nameResult = dataSanitizeKey(this.logger, name);
+                Assert.equal(strRepeat("a", MAX_NAME_LENGTH - 1), nameResult);
+                Assert.ok(!hasLoneSurrogate(nameResult));
+
+                // The pair ends exactly at the limit, so it is kept
+                const str = strRepeat("a", MAX_STRING_LENGTH - 2) + emoji + "b";
+                Assert.equal(strRepeat("a", MAX_STRING_LENGTH - 2) + emoji, dataSanitizeString(this.logger, str));
+
+                const message = strRepeat("a", MAX_MESSAGE_LENGTH - 1) + emoji;
+                Assert.ok(!hasLoneSurrogate(dataSanitizeMessage(this.logger, message)));
+
+                const input = strRepeat("a", 9) + emoji;
+                Assert.equal(strRepeat("a", 9), dataSanitizeInput(this.logger, input, 10, 0));
+
+                // Uniqueness shortening of a truncated key must also respect pairs
+                const longKey = strRepeat("a", MAX_NAME_LENGTH - 4) + emoji + strRepeat("b", 10);
+                const map: any = {};
+                map[dataSanitizeKeyAndAddUniqueness(this.logger, longKey, map)] = 1;
+                const uniqueKey = dataSanitizeKeyAndAddUniqueness(this.logger, longKey, map);
+                Assert.equal(strRepeat("a", MAX_NAME_LENGTH - 4) + "001", uniqueKey);
+                Assert.ok(!hasLoneSurrogate(uniqueKey));
             }
         });
 
