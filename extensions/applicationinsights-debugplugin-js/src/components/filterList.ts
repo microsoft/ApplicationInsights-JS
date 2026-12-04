@@ -3,6 +3,10 @@
 
 import { arrIndexOf } from "@microsoft/applicationinsights-core-js";
 
+function _isActivationKey(evt: KeyboardEvent) {
+    return evt.keyCode === 13 || evt.keyCode === 32;
+}
+
 export class FilterList {
 
     private el: HTMLElement;
@@ -26,11 +30,28 @@ export class FilterList {
         const inputEl = document.createElement("div");
         inputEl.className = "filterlist-input";
         inputEl.innerText = "filter nodes...";
+        inputEl.setAttribute("tabindex", "0");
+        inputEl.setAttribute("role", "button");
+        inputEl.setAttribute("aria-haspopup", "true");
+        inputEl.setAttribute("aria-expanded", "false");
         _self.el.appendChild(inputEl);
 
         const dropdownMenuEl = document.createElement("div");
         dropdownMenuEl.className = "filterlist-dropdown";
+        dropdownMenuEl.setAttribute("role", "group");
         _self.el.appendChild(dropdownMenuEl)
+
+        inputEl.onkeydown = (evt) => {
+            if (_isActivationKey(evt)) {
+                evt.preventDefault();
+                evt.stopPropagation();
+                if (!active) {
+                    _showDropdown();
+                } else {
+                    _hideDropdown();
+                }
+            }
+        }
 
         dropdownMenuEl.onkeyup = (evt) => {
             if (active && evt.keyCode === 27) {
@@ -39,10 +60,16 @@ export class FilterList {
             }
         }
 
+        function _setChecked(chEl: HTMLElement, checked: boolean) {
+            (chEl.childNodes[0] as HTMLElement).className = checked ? "checkbox on" : "checkbox off";
+            chEl.setAttribute("aria-checked", checked ? "true" : "false");
+        }
+
         for (const t of trackers) {
             const chEl = document.createElement("div");
             chEl.setAttribute("tabindex", "0");
             chEl.setAttribute("filter-type", t);
+            chEl.setAttribute("role", "checkbox");
             chEl.className = "filterlist-toggle";
 
             const checkbox = document.createElement("div");
@@ -54,6 +81,30 @@ export class FilterList {
 
             chEl.appendChild(checkbox);
             chEl.appendChild(label);
+            _setChecked(chEl, true);
+
+            const _toggle = (shiftKey: boolean) => {
+                if (checkbox.className === "checkbox off") {
+                    if (shiftKey) {
+                        _self.filterList = trackers.concat();
+                        for (const ch of _self.children) {
+                            _setChecked(ch, false);
+                        }
+                    }
+                    _self.filterList.splice(arrIndexOf(_self.filterList, t), 1);
+                    _setChecked(chEl, true);
+                } else {
+                    if (shiftKey) {
+                        _self.filterList = [];
+                        for (const ch of _self.children) {
+                            _setChecked(ch, true);
+                        }
+                    }
+                    _self.filterList.push(t);
+                    _setChecked(chEl, false);
+                }
+                toggleCb();
+            }
 
             chEl.onkeyup = (evt) => {
                 if (active && evt.keyCode === 27) {
@@ -62,46 +113,40 @@ export class FilterList {
                 }
             }
 
+            chEl.onkeydown = (evt) => {
+                if (_isActivationKey(evt)) {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    _toggle(evt.shiftKey);
+                }
+            }
+
             chEl.onclick = (evt) => {
                 evt.stopPropagation();
                 chEl.focus();
-                if (checkbox.className === "checkbox off") {
-                    if (evt.shiftKey) {
-                        _self.filterList = trackers.concat();
-                        for (const ch of _self.children) {
-                            (ch.childNodes[0] as HTMLElement).className = "checkbox off";
-                        }
-                    }
-                    _self.filterList.splice(arrIndexOf(_self.filterList, t), 1);
-                    checkbox.className = "checkbox on";
-                } else {
-                    if (evt.shiftKey) {
-                        _self.filterList = [];
-                        for (const ch of _self.children) {
-                            (ch.childNodes[0] as HTMLElement).className = "checkbox on";
-                        }
-                    }
-                    _self.filterList.push(t);
-                    checkbox.className = "checkbox off";
-                }
-                toggleCb();
+                _toggle(evt.shiftKey);
             }
             _self.children.push(chEl);
         }
 
         function _hideDropdown() {
             active = false;
+            inputEl.setAttribute("aria-expanded", "false");
             for (const ch of _self.children) {
                 dropdownMenuEl.removeChild(ch);
             }
+            inputEl.focus();
         }
 
         function _showDropdown() {
             active = true;
+            inputEl.setAttribute("aria-expanded", "true");
             for (const ch of _self.children) {
                 dropdownMenuEl.appendChild(ch);
             }
-            dropdownMenuEl.focus();
+            if (_self.children.length) {
+                _self.children[0].focus();
+            }
         }
 
         _self.el.onkeyup = (evt) => {
