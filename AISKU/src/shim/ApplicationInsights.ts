@@ -2,8 +2,9 @@
 // Licensed under the MIT License.
 
 import dynamicProto from "@microsoft/dynamicproto-js";
-import { IEventTelemetry, IExceptionTelemetry, ITraceTelemetry } from "@microsoft/applicationinsights-common";
-import { ITelemetryUnloadState, getConsole } from "@microsoft/applicationinsights-core-js";
+import {
+    IEventTelemetry, IExceptionTelemetry, ITelemetryUnloadState, ITraceTelemetry, getConsole
+} from "@microsoft/applicationinsights-core-js";
 import { BrowserInstrumentation, MicrosoftOpenTelemetryBrowser, useMicrosoftOpenTelemetry } from "@microsoft/opentelemetry-browser";
 import { IPromise, createAsyncPromise, doAwait, doAwaitResponse } from "@nevware21/ts-async";
 import { arrForEach, scheduleTimeout, utcNow } from "@nevware21/ts-utils";

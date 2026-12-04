@@ -6,6 +6,9 @@
 
 ### Significant Changes
 
+- Added the internal foundation for an Application Insights compatibility shim backed by the OpenTelemetry browser distro,
+  covering manual events, traces, exceptions, and lifecycle handling. It is not publicly exported or included in npm packages;
+  existing SDK entry points and CDN behavior are unchanged.
 - The full web SDK now bundles optional OS detection. Opt in with `extensionConfig.OsPlugin.enabled: true`; no separate package or
   manual registration is required. Collection remains off by default, existing manually registered instances retain their behavior,
   and the lightweight SDK is unchanged. Explicitly setting `enabled: false` stops OS collection and ignores pending lookup results.
