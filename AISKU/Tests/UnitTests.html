@@ -25,6 +25,9 @@
         modules.add("sinon");
         modules.add("pako","./node_modules/pako/dist/pako");
         modules.add("@microsoft/applicationinsights-offlinechannel-js");        // Load offline plugin
+        modules.add("@opentelemetry/api", "./Tests/Unit/dist/otel-api");
+        modules.add("@microsoft/opentelemetry-browser",
+            "node_modules/@microsoft/opentelemetry-browser/dist/browser/opentelemetry-browser.umd");
 
         loadFetchModule(modules, "whatwg-fetch");
         loadCommonModules(modules, function () {
