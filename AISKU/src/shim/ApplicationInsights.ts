@@ -73,10 +73,16 @@ export class ApplicationInsights {
                 }
             }
 
-            function _checkDeadline() {
-                if (_pending && utcNow() >= _deadline) {
+            function _expireStartup() {
+                if (_pending) {
                     _stop();
                     _warn("Telemetry startup failed or timed out; buffered items dropped.");
+                }
+            }
+
+            function _checkDeadline() {
+                if (utcNow() >= _deadline) {
+                    _expireStartup();
                 }
             }
 
@@ -149,7 +155,7 @@ export class ApplicationInsights {
                 _pending = !!config;
                 if (_pending) {
                     _deadline = utcNow() + 50000;
-                    _timer = scheduleTimeout(_checkDeadline, 50000);
+                    _timer = scheduleTimeout(_expireStartup, 50000);
                 }
                 // Defer startup so immediate tracking calls can be buffered. The async helper also
                 // observes native distro promises without requiring native async/await in the facade.

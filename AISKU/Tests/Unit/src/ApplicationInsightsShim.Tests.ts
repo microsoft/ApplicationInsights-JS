@@ -334,6 +334,39 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
+            name: "A backwards clock cannot prevent the startup timer from dropping queued telemetry and releasing flush",
+            useFakeTimers: true,
+            test: () => {
+                const runtime = this._mockRuntime();
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                let flushed = false;
+                client.flush(true, () => {
+                    flushed = true;
+                });
+                this.clock.tick(50);
+                now -= 60000;
+                this.clock.tick(50000);
+                Assert.equal(true, flushed, "elapsed timer releases flush even when the wall clock moved backwards");
+                client.trackEvent({ name: "after timeout" });
+                runtime.resolve(runtime.handle);
+                this.clock.tick(50);
+                Assert.equal(0, runtime.logger.emit.callCount, "timed-out records remain dropped");
+                Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline disposed once");
+                let unloaded = false;
+                client.unload(true, (state) => {
+                    unloaded = true;
+                    Assert.equal(false, state.flushComplete, "no active pipeline to flush");
+                });
+                this.clock.tick(50);
+                Assert.equal(true, unloaded, "unload completes after the expired startup");
+                Assert.equal(1, runtime.handle.shutdown.callCount, "unload does not shut down the late pipeline twice");
+            }
+        });
+
+        this.testCase({
             name: "Never-settling startup releases flush and unload callbacks at its deadline and still disposes a late handle",
             useFakeTimers: true,
             test: () => {
