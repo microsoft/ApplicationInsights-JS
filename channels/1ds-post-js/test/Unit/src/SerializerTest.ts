@@ -99,7 +99,7 @@ export class SerializerTest extends AITestClass {
                 this.onDone(() => logger.unload(false));
                 let report = this.sandbox.spy(logger, "throwInternal");
                 let serializer = new Serializer(null, null, null, null, null, null, null, logger);
-                let bad = { name: "bad", data: { get broken() { throw new Error("Unreadable field"); } } };
+                let bad = { name: "bad", get baseType(): string { throw new Error("Unreadable field"); } };
                 let good = { name: "good" };
                 let batch = EventBatch.create("1234-5678", [bad, good]);
                 let payload = serializer.createPayload(0, false, false, false, SendRequestReason.NormalSchedule, EventSendType.Batched);
