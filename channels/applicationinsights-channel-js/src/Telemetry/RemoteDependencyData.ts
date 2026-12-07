@@ -8,7 +8,8 @@ import {
 
 export const RemoteDependencyEnvelopeType = "Microsoft.ApplicationInsights.{0}.RemoteDependency";
 
-function AjaxHelperParseDependencyPath(logger: IDiagnosticLogger, absoluteUrl: string, method: string, commandName: string) {
+function AjaxHelperParseDependencyPath(
+    logger: IDiagnosticLogger, absoluteUrl: string, method: string, commandName: string, config?: IConfiguration) {
     let target, name = commandName, data = commandName;
 
     if (absoluteUrl && absoluteUrl.length > 0) {
@@ -23,7 +24,7 @@ function AjaxHelperParseDependencyPath(logger: IDiagnosticLogger, absoluteUrl: s
                 data = parsedUrl.pathname;
                 name = dataSanitizeString(logger, method ? method + " " + pathName : pathName);
             } else {
-                name = dataSanitizeString(logger, absoluteUrl);
+                name = dataSanitizeString(logger, dataSanitizeUrl(logger, absoluteUrl, config));
             }
         }
     } else {
@@ -42,7 +43,8 @@ export function createRemoteDependencyData(
     logger: IDiagnosticLogger, id: string, absoluteUrl: string, commandName: string, value: number, success: boolean,
     resultCode: number, method?: string, requestAPI: string = "Ajax", correlationContext?: string, properties?: Object,
     measurements?: Object, config?: IConfiguration) : IRemoteDependencyData & ISerializable {
-    const dependencyFields = AjaxHelperParseDependencyPath(logger, absoluteUrl, method, commandName);
+    commandName = dataSanitizeUrl(logger, commandName, config);
+    const dependencyFields = AjaxHelperParseDependencyPath(logger, absoluteUrl, method, commandName, config);
 
     let data: IRemoteDependencyData & ISerializable = {
         ver: 2,
@@ -51,7 +53,7 @@ export function createRemoteDependencyData(
         success: success,
         resultCode: "" + resultCode,
         type: dataSanitizeString(logger, requestAPI),
-        data: dataSanitizeUrl(logger, commandName, config) || dependencyFields.data, // get a value from hosturl if commandName not available
+        data: commandName || dependencyFields.data, // get a value from hosturl if commandName not available
         target: dataSanitizeString(logger, dependencyFields.target),
         name: dataSanitizeString(logger, dependencyFields.name),
         properties: dataSanitizeProperties(logger, properties),

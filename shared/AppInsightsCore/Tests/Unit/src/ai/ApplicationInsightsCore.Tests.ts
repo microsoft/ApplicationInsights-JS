@@ -2235,6 +2235,7 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     ["custom+scheme.2://user:pass@example.com?sig=secret",
                         "custom+scheme.2://REDACTED:REDACTED@example.com?sig=REDACTED"],
                     ["//example.com/api?sig=secret", "//example.com/api?sig=REDACTED"],
+                    ["//user:password@example.com/api?sig=secret", "//REDACTED:REDACTED@example.com/api?sig=REDACTED"],
                     ["/api/xhr?sig=secret", "/api/xhr?sig=REDACTED"],
                     ["../api/xhr?sig=secret", "../api/xhr?sig=REDACTED"],
                     ["./api/xhr?sig=secret", "./api/xhr?sig=REDACTED"],
@@ -2872,6 +2873,61 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     Assert.equal("GET " + inputs[i], fieldRedaction("GET " + inputs[i], undefined),
                         "A method prefix does not repair format boundary " + i);
                 }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: protocol-relative credentials respect authority boundaries and redaction settings",
+            test: () => {
+                const cases = [
+                    ["//user:password@Example.COM:8443/api?sig=secret&q=two words#part@keep",
+                        "//REDACTED:REDACTED@Example.COM:8443/api?sig=REDACTED&q=two words#part@keep"],
+                    ["//SECRET_TOKEN@example.com/api", "//REDACTED@example.com/api"],
+                    ["//user%40alias:p%3Ass@example.com/api", "//REDACTED:REDACTED@example.com/api"],
+                    ["//trusted.example@user:password@[::1]:8443/api", "//REDACTED:REDACTED@[::1]:8443/api"],
+                    ["//" + "u".repeat(300) + ":" + "p".repeat(300) + "@example.com/api",
+                        "//REDACTED:REDACTED@example.com/api"]
+                ];
+                const prefixes = ["", "GET "];
+                for (let i = 0; i < cases.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const expected = prefixes[j] + cases[i][1];
+                        Assert.equal(expected, fieldRedaction(prefixes[j] + cases[i][0], undefined),
+                            "Redacts protocol-relative variant " + i + ", prefix " + j);
+                        Assert.equal(expected, fieldRedaction(expected, undefined), "Repeated redaction preserves the reference");
+                    }
+                }
+
+                const lookalikes = [
+                    "///user:password@host/api", "/relative/user:password@host", "//user:password@/api",
+                    "//user:password@", "//user:password@\\other.example", "//host/path/user:password@other.example",
+                    "//host?visible=user:password@other.example", "//host#user:password@other.example",
+                    "//host\\user:password@other.example", "//host%2Fuser%3Apassword%40other.example/path"
+                ];
+                for (let i = 0; i < lookalikes.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const input = prefixes[j] + lookalikes[i];
+                        Assert.equal(input, fieldRedaction(input, undefined), "Does not reinterpret protocol-relative lookalike " + i);
+                    }
+                }
+
+                const config = {} as IConfiguration;
+                const input = "GET //user:password@example.com/api?sig=secret&token=custom value";
+                const base = "GET //REDACTED:REDACTED@example.com/api?";
+                Assert.equal(base + "sig=REDACTED&token=custom value", fieldRedaction(input, config), "Defaults redact both fields");
+                config.redactUrls = false;
+                Assert.equal(input, fieldRedaction(input, config), "Boolean false disables redaction");
+                config.redactUrls = UrlRedactionOptions.false;
+                Assert.equal(input, fieldRedaction(input, config), "Enum false disables redaction");
+                config.redactUrls = UrlRedactionOptions.usernamePasswordOnly;
+                Assert.equal(base + "sig=secret&token=custom value", fieldRedaction(input, config), "Credential-only mode");
+                config.redactUrls = UrlRedactionOptions.queryParamsOnly;
+                Assert.equal(input.replace("sig=secret", "sig=REDACTED"), fieldRedaction(input, config), "Query-only mode");
+                config.redactQueryParams = ["token"];
+                config.redactUrls = UrlRedactionOptions.appendToDefault;
+                Assert.equal(base + "sig=REDACTED&token=REDACTED", fieldRedaction(input, config), "Append mode");
+                config.redactUrls = UrlRedactionOptions.replaceDefault;
+                Assert.equal(base + "sig=secret&token=REDACTED", fieldRedaction(input, config), "Replace mode");
             }
         });
 

@@ -3902,6 +3902,70 @@ export class SenderTests extends AITestClass {
                         "Serialized dependency data honors redaction mode " + modes[i]);
                     QUnit.assert.equal(expected, data.name, "Serialized dependency name honors redaction mode " + modes[i]);
                 }
+
+                core.config.redactUrls = true;
+                const names = [
+                    ["GET https://user:password@example.com/api?sig=secret",
+                        "GET https://REDACTED:REDACTED@example.com/api?sig=REDACTED"],
+                    ["GET //user:password@example.com/api?sig=secret",
+                        "GET //REDACTED:REDACTED@example.com/api?sig=REDACTED"],
+                    ["//SECRET_TOKEN@example.com/api?sig=secret", "//REDACTED@example.com/api?sig=REDACTED"]
+                ];
+                for (let i = 0; i < names.length; i++) {
+                    core.track({ name: "dependency", baseType: "RemoteDependencyData", baseData: {
+                        id: "dependency-id", name: names[i][0], target: "https://example.com/api",
+                        duration: 1, success: true, responseCode: 200, type: "Fetch"
+                    } });
+                    const items = this._sender._buffer.getItems();
+                    QUnit.assert.equal(modes.length + i + 1, items.length, "Each manual dependency produces one envelope");
+                    const data = JSON.parse(items[items.length - 1].item).data.baseData;
+                    QUnit.assert.equal(names[i][1], data.name, "Manual dependency name is redacted before serialization");
+                    QUnit.assert.equal(names[i][1], data.data, "Manual dependency data reuses the redacted command");
+                    QUnit.assert.equal("example.com", data.target, "The dependency target remains the host");
+                    QUnit.assert.equal(-1, JSON.stringify(data).indexOf("password"), "No password reaches the serialized dependency");
+                    QUnit.assert.equal(-1, JSON.stringify(data).indexOf("secret"), "No signature reaches the serialized dependency");
+                    QUnit.assert.equal(-1, JSON.stringify(data).indexOf("SECRET_TOKEN"), "No username-only token remains");
+                }
+            }
+        });
+
+        this.testCase({
+            name: "AppInsightsTests: Dependency envelopes redact fallback names without DOM URL parsing",
+            test: () => {
+                const url = "https://example.com/api?sig=SECRET_QUERY&token=SECRET_CUSTOM";
+                const config: { redactUrls: UrlRedactionOptions; redactQueryParams: string[] } = {
+                    redactUrls: true, redactQueryParams: ["token"]
+                };
+                const modes = [true, false, UrlRedactionOptions.replaceDefault, UrlRedactionOptions.appendToDefault];
+                const queries = ["sig=REDACTED&token=SECRET_CUSTOM", "sig=SECRET_QUERY&token=SECRET_CUSTOM",
+                    "sig=SECRET_QUERY&token=REDACTED", "sig=REDACTED&token=REDACTED"];
+                const results: { name: string; target: string; expected: string; mode: UrlRedactionOptions }[] = [];
+                const createElement = this.sandbox.stub(document, "createElement").value(undefined);
+                try {
+                    arrForEach(modes, (mode, i) => {
+                        config.redactUrls = mode;
+                        arrForEach(["", "   "], (commandName) => {
+                            const inputEnvelope: ITelemetryItem = {
+                                name: "dependency",
+                                baseType: "RemoteDependencyData",
+                                baseData: {
+                                    id: "dependency-id", name: commandName, target: url,
+                                    duration: 1, success: true, responseCode: 200, type: "Fetch"
+                                }
+                            };
+                            const envelope = Sender.constructEnvelope(inputEnvelope, this._instrumentationKey, null, undefined, config);
+                            const data = envelope.data.baseData;
+                            results.push({ name: data.name, target: data.target, expected: "https://example.com/api?" + queries[i], mode });
+                        });
+                    });
+                } finally {
+                    createElement.restore();
+                }
+                arrForEach(results, (result) => {
+                    QUnit.assert.equal(result.expected, result.name,
+                        "Fallback name honors redaction mode " + result.mode + " for an empty or whitespace-only command");
+                    QUnit.assert.equal("example.com", result.target, "Fallback parsing still extracts the host");
+                });
             }
         });
 

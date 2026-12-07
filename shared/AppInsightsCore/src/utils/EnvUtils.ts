@@ -442,7 +442,8 @@ export function sendCustomEvent(evtName: string, cfg?: any, customDetails?: any)
 /*#__NO_SIDE_EFFECTS__*/
 function redactUserInfo(url: string): string {
     // Inspect only the authority; the last @ separates all user-info from the host.
-    const match = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/?#\\]*)/.exec(url);
+    // eslint-disable-next-line security/detect-unsafe-regex -- Anchored scheme and authority scans have disjoint delimiters.
+    const match = /^((?:[a-zA-Z][a-zA-Z0-9+.-]*:)?\/\/)([^/?#\\]*)/.exec(url);
     if (match) {
         const authority = match[2];
         const atIndex = strLastIndexOf(authority, "@");
