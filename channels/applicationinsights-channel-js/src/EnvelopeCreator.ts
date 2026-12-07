@@ -1,6 +1,7 @@
 import {
     AIData, CtxTagKeys, Envelope, Event, EventDataType, EventEnvelopeType, Exception, ExceptionDataType, ExceptionEnvelopeType, HttpMethod,
-    IDependencyTelemetry, IDiagnosticLogger, IEnvelope, IExceptionInternal, IPageViewPerformanceTelemetry, IPageViewTelemetryInternal,
+    IConfiguration, IDependencyTelemetry, IDiagnosticLogger, IEnvelope, IExceptionInternal, IPageViewPerformanceTelemetry,
+    IPageViewTelemetryInternal,
     IRemoteDependencyData, IRequestTelemetry, ISerializable, ITelemetryItem, IWeb, Metric, MetricDataType, MetricEnvelopeType, PageView,
     PageViewDataType, PageViewEnvelopeType, PageViewPerformance, PageViewPerformanceDataType, PageViewPerformanceEnvelopeType,
     RemoteDependencyDataType, RequestDataType, SampleRate, Tags, Trace, TraceDataType, TraceEnvelopeType, _eInternalMessageId,
@@ -184,7 +185,8 @@ export const EnvelopeCreator = {
     Version: "#version#"
 };
 
-export function DependencyEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any): IEnvelope {
+export function DependencyEnvelopeCreator(
+    logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration): IEnvelope {
     EnvelopeCreatorInit(logger, telemetryItem);
 
     const customMeasurements = telemetryItem[strBaseData].measurements || {};
@@ -200,7 +202,8 @@ export function DependencyEnvelopeCreator(logger: IDiagnosticLogger, telemetryIt
     }
 
     const method = bd[strProperties] && bd[strProperties][HttpMethod] ? bd[strProperties][HttpMethod] : "GET";
-    const remoteDepData = createRemoteDependencyData(logger, bd.id, bd.target, bd.name, bd.duration, bd.success, bd.responseCode, method, bd.type, bd.correlationContext, customProperties, customMeasurements);
+    const remoteDepData = createRemoteDependencyData(logger, bd.id, bd.target, bd.name, bd.duration, bd.success, bd.responseCode,
+        method, bd.type, bd.correlationContext, customProperties, customMeasurements, config);
     const data = _createData<IRemoteDependencyData>(RemoteDependencyDataType, remoteDepData);
     return _createEnvelope<IRemoteDependencyData>(logger, RemoteDependencyEnvelopeType, telemetryItem, data);
 }
@@ -281,7 +284,8 @@ export function MetricEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem: 
     return _createEnvelope<Metric>(logger, MetricEnvelopeType, telemetryItem, data);
 }
 
-export function PageViewEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any): IEnvelope {
+export function PageViewEnvelopeCreator(
+    logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration): IEnvelope {
     EnvelopeCreatorInit(logger, telemetryItem);
 
     // Since duration is not part of the domain properties in Common Schema, extract it from part C
@@ -338,12 +342,13 @@ export function PageViewEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem
     if (!isNullOrUndefined(customUndefinedValue)) {
         _convertPropsUndefinedToCustomDefinedValue(properties, customUndefinedValue);
     }
-    const pageViewData = new PageView(logger, name, url, duration, properties, measurements, id);
+    const pageViewData = new PageView(logger, name, url, duration, properties, measurements, id, config);
     const data = _createData<PageView>(PageViewDataType, pageViewData);
     return _createEnvelope<PageView>(logger, PageViewEnvelopeType, telemetryItem, data);
 }
 
-export function PageViewPerformanceEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any): IEnvelope {
+export function PageViewPerformanceEnvelopeCreator(
+    logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration): IEnvelope {
     EnvelopeCreatorInit(logger, telemetryItem);
 
     const bd = telemetryItem[strBaseData] as IPageViewPerformanceTelemetry;
@@ -355,7 +360,7 @@ export function PageViewPerformanceEnvelopeCreator(logger: IDiagnosticLogger, te
     if (!isNullOrUndefined(customUndefinedValue)) {
         _convertPropsUndefinedToCustomDefinedValue(properties, customUndefinedValue);
     }
-    const baseData = new PageViewPerformance(logger, name, url, undefined, properties, measurements, bd);
+    const baseData = new PageViewPerformance(logger, name, url, undefined, properties, measurements, bd, config);
     const data = _createData<PageViewPerformance>(PageViewPerformanceDataType, baseData);
     return _createEnvelope<PageViewPerformance>(logger, PageViewPerformanceEnvelopeType, telemetryItem, data);
 }

@@ -1179,7 +1179,7 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                 newCtx.traceId = newCtx.traceId || generateW3CId();
                 newCtx.spanId = strSubstr(generateW3CId(), 0, 16);
 
-                return createAjaxRecord(newCtx, _self[strDiagLog]());
+                return createAjaxRecord(newCtx, _self[strDiagLog](), _self.core && _self.core.config);
             }
 
             function _endSpan(

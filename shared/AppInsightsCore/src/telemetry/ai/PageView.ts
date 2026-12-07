@@ -3,6 +3,7 @@
 
 import { strNotSpecified } from "../../constants/Constants";
 import { FieldType } from "../../enums/ai/Enums";
+import { IConfiguration } from "../../interfaces/ai/IConfiguration";
 import { IDiagnosticLogger } from "../../interfaces/ai/IDiagnosticLogger";
 import { IPageViewData } from "../../interfaces/ai/contracts/IPageViewData";
 import { ISerializable } from "../../interfaces/ai/telemetry/ISerializable";
@@ -72,11 +73,12 @@ export class PageView implements IPageViewData, ISerializable {
     /**
      * Constructs a new instance of the PageEventTelemetry object
      */
-    constructor(logger: IDiagnosticLogger, name?: string, url?: string, durationMs?: number, properties?: {[key: string]: string}, measurements?: {[key: string]: number}, id?: string) {
+    constructor(logger: IDiagnosticLogger, name?: string, url?: string, durationMs?: number, properties?: {[key: string]: string},
+        measurements?: {[key: string]: number}, id?: string, config?: IConfiguration) {
         let _self = this;
         _self.ver = 2;
         _self.id = dataSanitizeId(logger, id);
-        _self.url = dataSanitizeUrl(logger, url);
+        _self.url = dataSanitizeUrl(logger, url, config);
         _self.name = dataSanitizeString(logger, name) || strNotSpecified;
         if (!isNaN(durationMs)) {
             _self.duration = msToTimeSpan(durationMs);

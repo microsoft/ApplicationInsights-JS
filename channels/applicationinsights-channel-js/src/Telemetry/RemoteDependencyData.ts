@@ -2,8 +2,8 @@
 // Licensed under the MIT License.
 
 import {
-    FieldType, IDiagnosticLogger, IRemoteDependencyData, ISerializable, dataSanitizeMeasurements, dataSanitizeProperties, dataSanitizeString,
-    dataSanitizeUrl, msToTimeSpan, urlParseUrl
+    FieldType, IConfiguration, IDiagnosticLogger, IRemoteDependencyData, ISerializable, dataSanitizeMeasurements, dataSanitizeProperties,
+    dataSanitizeString, dataSanitizeUrl, msToTimeSpan, urlParseUrl
 } from "@microsoft/applicationinsights-core-js";
 
 export const RemoteDependencyEnvelopeType = "Microsoft.ApplicationInsights.{0}.RemoteDependency";
@@ -41,7 +41,7 @@ function AjaxHelperParseDependencyPath(logger: IDiagnosticLogger, absoluteUrl: s
 export function createRemoteDependencyData(
     logger: IDiagnosticLogger, id: string, absoluteUrl: string, commandName: string, value: number, success: boolean,
     resultCode: number, method?: string, requestAPI: string = "Ajax", correlationContext?: string, properties?: Object,
-    measurements?: Object) : IRemoteDependencyData & ISerializable {
+    measurements?: Object, config?: IConfiguration) : IRemoteDependencyData & ISerializable {
     const dependencyFields = AjaxHelperParseDependencyPath(logger, absoluteUrl, method, commandName);
 
     let data: IRemoteDependencyData & ISerializable = {
@@ -51,7 +51,7 @@ export function createRemoteDependencyData(
         success: success,
         resultCode: "" + resultCode,
         type: dataSanitizeString(logger, requestAPI),
-        data: dataSanitizeUrl(logger, commandName) || dependencyFields.data, // get a value from hosturl if commandName not available
+        data: dataSanitizeUrl(logger, commandName, config) || dependencyFields.data, // get a value from hosturl if commandName not available
         target: dataSanitizeString(logger, dependencyFields.target),
         name: dataSanitizeString(logger, dependencyFields.name),
         properties: dataSanitizeProperties(logger, properties),

@@ -6,7 +6,7 @@ import {
     Exception, CtxTagKeys, DEFAULT_BREEZE_ENDPOINT, DEFAULT_BREEZE_PATH, utlCanUseSessionStorage, utlGetSessionStorage, utlSetSessionStorage,
     ITelemetryItem, AppInsightsCore, ITelemetryPlugin, DiagnosticLogger, NotificationManager, SendRequestReason, _eInternalMessageId, safeGetLogger,
     isString, isArray, arrForEach, isBeaconsSupported, isFeatureEnabled, IXHROverride, IPayloadData,TransportType, getWindow, ActiveStatus,
-    FeatureOptInMode, INotificationListener, createSdkStatsNotifCbk
+    FeatureOptInMode, INotificationListener, UrlRedactionOptions, createSdkStatsNotifCbk
 } from "@microsoft/applicationinsights-core-js";
 import { ArraySendBuffer, SessionStorageSendBuffer } from "../../../src/SendBuffer";
 import { STR_ZIP_PAYLOAD, STR_ZIP_PAYLOAD_V2 } from "../../../src/Constants";
@@ -3854,6 +3854,89 @@ export class SenderTests extends AITestClass {
 
                 // Assert timestamp
                 QUnit.assert.ok(appInsightsEnvelope.time);
+            }
+        });
+
+        this.testCase({
+            name: "AppInsightsTests: Dependency envelopes honor runtime URL redaction configuration",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                core.initialize({
+                    instrumentationKey: "00000000-0000-0000-0000-000000000001",
+                    extensionConfig: {
+                        [this._sender.identifier]: { enableSessionStorageBuffer: false }
+                    },
+                    redactUrls: false,
+                    redactQueryParams: ["token"]
+                }, [this._sender]);
+                this.onDone(() => core.unload(false));
+                const credentials = "u".repeat(300) + ":" + "p".repeat(300);
+                const name = "GET https://" + credentials + "@example.com/api?sig=secret stuff&token=custom value&q=two  words";
+                const modes = [false, UrlRedactionOptions.false, UrlRedactionOptions.replaceDefault,
+                    UrlRedactionOptions.appendToDefault, UrlRedactionOptions.usernamePasswordOnly, UrlRedactionOptions.queryParamsOnly];
+                const queries = ["sig=secret stuff&token=custom value", "sig=secret stuff&token=custom value",
+                    "sig=secret stuff&token=REDACTED", "sig=REDACTED&token=REDACTED",
+                    "sig=secret stuff&token=custom value", "sig=REDACTED&token=custom value"];
+                for (let i = 0; i < modes.length; i++) {
+                    core.config.redactUrls = modes[i];
+                    core.track({
+                        name: "dependency",
+                        baseType: "RemoteDependencyData",
+                        baseData: {
+                            id: "dependency-id",
+                            name,
+                            target: "https://example.com/api",
+                            duration: 1,
+                            success: true,
+                            responseCode: 200,
+                            type: "Fetch"
+                        }
+                    });
+                    const items = this._sender._buffer.getItems();
+                    QUnit.assert.equal(i + 1, items.length, "Each runtime mode buffers one envelope");
+                    const data = JSON.parse(items[i].item).data.baseData;
+                    const userInfo = i < 2 || modes[i] === UrlRedactionOptions.queryParamsOnly ? credentials : "REDACTED:REDACTED";
+                    const expected = "GET https://" + userInfo + "@example.com/api?" + queries[i] + "&q=two  words";
+                    QUnit.assert.equal(expected, data.data,
+                        "Serialized dependency data honors redaction mode " + modes[i]);
+                    QUnit.assert.equal(expected, data.name, "Serialized dependency name honors redaction mode " + modes[i]);
+                }
+            }
+        });
+
+        this.testCase({
+            name: "URL redaction: page-view envelopes honor runtime settings without a default second pass",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                core.initialize({
+                    instrumentationKey: "00000000-0000-0000-0000-000000000001",
+                    extensionConfig: { [this._sender.identifier]: { enableSessionStorageBuffer: false } },
+                    redactUrls: false,
+                    redactQueryParams: ["token"]
+                }, [this._sender]);
+                this.onDone(() => core.unload(false));
+                this._sender.pause();
+                const input = "http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/page?sig=SECRET_SIG&token=SECRET_CUSTOM&q=two%20words";
+                const modes = [false, UrlRedactionOptions.false, UrlRedactionOptions.replaceDefault,
+                    UrlRedactionOptions.appendToDefault, UrlRedactionOptions.usernamePasswordOnly,
+                    UrlRedactionOptions.queryParamsOnly, true];
+                const expected = [input, input, input.replace("SECRET_TOKEN_AS_USER", "REDACTED").replace("SECRET_CUSTOM", "REDACTED"),
+                    input.replace(/SECRET_[A-Z_]+/g, "REDACTED"), input.replace("SECRET_TOKEN_AS_USER", "REDACTED"),
+                    input.replace("SECRET_SIG", "REDACTED"),
+                    input.replace("SECRET_TOKEN_AS_USER", "REDACTED").replace("SECRET_SIG", "REDACTED")];
+                let count = 0;
+                arrForEach(modes, (mode, i) => {
+                    core.config.redactUrls = mode;
+                    arrForEach(["PageviewData", "PageviewPerformanceData"], (baseType) => {
+                        core.track({ name: "redaction", baseType, baseData: { name: "page", uri: input } });
+                        const items = this._sender._buffer.getItems();
+                        QUnit.assert.equal(++count, items.length, "Each page view produces one envelope");
+                        const data = JSON.parse(items[items.length - 1].item).data.baseData;
+                        QUnit.assert.equal(expected[i], data.url, baseType + " preserves the active redaction mode " + mode);
+                    });
+                });
             }
         });
 

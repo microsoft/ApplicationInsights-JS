@@ -19,6 +19,9 @@
 
 ### Bug Fixes
 
+- URL redaction now handles HTTP method-prefixed dependency names and literal spaces in query parameter values while preserving
+  URL formatting and rejecting ambiguous whitespace outside those values. Long and username-only credentials are also redacted.
+  Fetch URL inputs retain endpoint exclusions, and dependency/page-view serialization respects the configured redaction mode.
 - When 1DS event serialization fails, the post channel logs only the exception type (or `Unknown`), so exception messages cannot expose event data.
 - The 1DS post channel no longer drops events when it encounters frozen event data. It leaves the original data unchanged and preserves custom `toJSON` methods on nested values.
 - OS enrichment now copies customer OS context before adding detected fields, so disabling collection does not retain detected values

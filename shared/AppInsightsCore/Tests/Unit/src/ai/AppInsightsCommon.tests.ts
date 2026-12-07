@@ -351,6 +351,17 @@ export class ApplicationInsightsTests extends AITestClass {
                 Assert.equal(true, result.indexOf("REDACTED") > -1, "Redaction should happen before truncation");
                 Assert.ok(loggerStub.calledOnce, "Logger should be called once for oversized URL");
 
+                const spacedValueUrl = "GET https://example.com/api?sig=" + strRepeat("secret ", MAX_URL_LENGTH);
+                Assert.equal("GET https://example.com/api?sig=REDACTED", dataSanitizeUrl(this.logger, spacedValueUrl, config),
+                    "The complete spaced query value is redacted before checking the maximum length");
+                Assert.ok(loggerStub.calledOnce, "A short redacted dependency name does not produce a truncation warning");
+
+                const longCredentialsUrl = "GET http://" + strRepeat("u", MAX_URL_LENGTH) + ":" + strRepeat("p", MAX_URL_LENGTH)
+                    + "@127.0.0.1:59368/api/longpw?sig=secret";
+                Assert.equal("GET http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw?sig=REDACTED",
+                    dataSanitizeUrl(this.logger, longCredentialsUrl, config), "Credentials are fully redacted before URL truncation");
+                Assert.ok(loggerStub.calledOnce, "Long credentials do not trigger truncation after being redacted");
+
                 loggerStub.restore();
             }
         });
