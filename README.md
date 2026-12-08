@@ -369,6 +369,12 @@ All autocollection is ON by default. The full version of the Application Insight
 - **Device information** (e.g. Browser, OS, version, language, model)
 - **Session information**
 
+#### Dependency duration
+
+For automatically collected Fetch and XHR dependencies, duration measures the elapsed time from request initiation until the SDK observes completion in JavaScript: when its Fetch promise callback runs or its XHR `readyState` 4 handler runs. It can include browser scheduling delays or time while the page is suspended, so it is not server processing time or pure network duration. For Fetch, it does not wait for application code to read or deserialize the response body.
+
+Setting `enableAjaxPerfTracking: true` collects additional, separate browser Resource Timing measurements where available. It does not change the main dependency duration.
+
 ### Telemetry Initializers
 
 Telemetry initializers are used to modify the contents of collected telemetry before being sent from the user's browser. They can also be used to prevent certain telemetry from being sent, by returning `false`. Multiple telemetry initializers can be added to your Application Insights instance, and they are executed in order of adding them.
