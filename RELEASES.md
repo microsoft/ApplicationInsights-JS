@@ -16,8 +16,7 @@
   Beta CDN publishing, activation, and listing options are removed, while existing CDN artifacts and production URLs remain unchanged.
   Dev/nightly folders, alpha test-storage isolation, npm prerelease tags, and version-generation tooling are unchanged.
   The SDK CDN monitor now checks `next`.
-- Web CDN config `1.1.7` enables customer-facing `SdkStats` while honoring explicit opt-outs. As in production, it leaves
-  payload compression up to the SDK and the customer's settings. Internal `sdkStats` is unchanged.
+- Web CDN config `1.1.7` enables customer-facing `SdkStats` while honoring explicit opt-outs. Internal `sdkStats` is unchanged.
 
 ### Bug Fixes
 
