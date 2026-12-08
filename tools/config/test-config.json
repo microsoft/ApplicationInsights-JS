@@ -13,9 +13,6 @@
                 "throttleMgrCfg.106.disabled": true
             }
         },
-        "SdkStats": {
-            "mode": 3
-        },
         "CdnUsage": {
             "mode": 4,
             "onCfg": { 
@@ -30,6 +27,10 @@
         }
     },
     "config": {
+        "stats": {
+            "cfgUrl": "https://tst-data.stats.monitor.azure.com/cfg/v1.json",
+            "iKey": "00000000-0000-0000-0000-000000000000"
+        },
         "throttleMgrCfg": {
             "109": { 
                 "disabled": false,
