@@ -13,12 +13,6 @@
                 "throttleMgrCfg.106.disabled": true
             }
         },
-        "zipPayload": {
-            "mode": 2
-        },
-        "zipPayloadV2": {
-            "mode": 2
-        },
         "SdkStats": {
             "mode": 3
         },
