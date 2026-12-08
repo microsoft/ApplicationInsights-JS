@@ -19,6 +19,7 @@
 
 ### Bug Fixes
 
+- When 1DS event serialization fails, the post channel logs only the exception type (or `Unknown`), so exception messages cannot expose event data.
 - The 1DS post channel no longer drops events when it encounters frozen event data. It leaves the original data unchanged and preserves custom `toJSON` methods on nested values.
 - OS enrichment now copies customer OS context before adding detected fields, so disabling collection does not retain detected values
   in later events. The full SDK drains OS-queued telemetry before exit channel flushes, independent of page-exit listener order.
