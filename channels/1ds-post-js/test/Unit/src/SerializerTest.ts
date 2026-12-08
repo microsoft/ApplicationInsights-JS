@@ -99,7 +99,7 @@ export class SerializerTest extends AITestClass {
                 this.onDone(() => logger.unload(false));
                 let report = this.sandbox.spy(logger, "throwInternal");
                 let serializer = new Serializer(null, null, null, null, null, null, null, logger);
-                let bad = { name: "private event", data: { get broken() { throw new TypeError("private field value"); } } };
+                let bad = { name: "private event", get baseType(): string { throw new TypeError("private field value"); } };
                 let good = { name: "good" };
                 let batch = EventBatch.create("1234-5678", [bad, good]);
                 let payload = serializer.createPayload(0, false, false, false, SendRequestReason.NormalSchedule, EventSendType.Batched);
@@ -134,7 +134,7 @@ export class SerializerTest extends AITestClass {
                 });
 
                 [renamed, unreadable, { detail: "private value" }].forEach((error, idx) => {
-                    let blob = serializer.getEventBlob({ name: "private event", data: { get broken() { throw error; } } });
+                    let blob = serializer.getEventBlob({ name: "private event", get baseType(): string { throw error; } });
 
                     QUnit.assert.strictEqual(blob, null);
                     QUnit.assert.strictEqual(report.callCount, idx + 1, "Each failure was reported");
