@@ -2775,7 +2775,7 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 Assert.equal("https://REDACTED:REDACTED@example.com", redactedLocation,
                     "Long usernames do not prevent credential redaction");
                 const noPassword = "https://" + longUsername + "@example.com";
-                Assert.equal("https://REDACTED@example.com", fieldRedaction(noPassword, config), "Long username-only tokens are redacted");
+                Assert.equal(noPassword, fieldRedaction(noPassword, config), "Long usernames without passwords are preserved");
                 const noUsername = "https://:" + longUsername + "@example.com";
                 Assert.equal("https://REDACTED:REDACTED@example.com", fieldRedaction(noUsername, config),
                     "Password-only values are redacted");
@@ -2786,36 +2786,36 @@ export class ApplicationInsightsCoreTests extends AITestClass {
         });
 
         this.testCase({
-            name: "FieldRedaction: redacts user-info variants without interpreting other URL components",
+            name: "FieldRedaction: preserves usernames without passwords while redacting password-bearing user-info",
             test: () => {
                 const suffix = "127.0.0.1:59368/api/useronly?sig=SECRET_QUERY&q=two+words#part@keep";
                 const credentials = [
-                    ["SECRET_TOKEN_AS_USER", "REDACTED"],
+                    ["SECRET_TOKEN_AS_USER", "SECRET_TOKEN_AS_USER"],
                     ["SECRET_USER:", "REDACTED:REDACTED"],
                     [":SECRET_PASSWORD", "REDACTED:REDACTED"],
                     [":", "REDACTED:REDACTED"],
                     ["SECRET_USER:SECRET_PASSWORD:extra", "REDACTED:REDACTED"],
                     ["SECRET_USER@alias:SECRET_PASSWORD@extra", "REDACTED:REDACTED"],
-                    ["SECRET_USER@alias", "REDACTED"],
-                    ["SECRET_USER%40alias%3Avalue", "REDACTED"],
+                    ["SECRET_USER@alias", "SECRET_USER@alias"],
+                    ["SECRET_USER%40alias%3Avalue", "SECRET_USER%40alias%3Avalue"],
                     ["SECRET_USER%2540alias:SECRET_PASSWORD%3A%40%2F%3F%23%5C", "REDACTED:REDACTED"],
-                    ["trusted.example", "REDACTED"],
+                    ["trusted.example", "trusted.example"],
                     ["trusted.example:443@SECRET_TOKEN", "REDACTED:REDACTED"],
-                    ["SECRET_USER@@alias", "REDACTED"],
+                    ["SECRET_USER@@alias", "SECRET_USER@@alias"],
                     ["SECRET_USER%0D%0A:SECRET_PASSWORD%00%09", "REDACTED:REDACTED"]
                 ];
                 for (let i = 0; i < credentials.length; i++) {
                     const input = "http://" + credentials[i][0] + "@" + suffix;
                     const expected = "http://" + credentials[i][1] + "@127.0.0.1:59368/api/useronly"
                         + "?sig=REDACTED&q=two+words#part@keep";
-                    Assert.equal(expected, fieldRedaction(input, undefined), "Redacts user-info variant " + i);
+                    Assert.equal(expected, fieldRedaction(input, undefined), "Applies the credential policy for variant " + i);
                     Assert.equal("GET " + expected, fieldRedaction("GET " + input, undefined), "Same variant with method " + i);
                     Assert.equal(expected, fieldRedaction(expected, undefined), "User-info redaction is idempotent");
                 }
 
                 const config = {} as IConfiguration;
                 const input = "GET http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/useronly?sig=SECRET_QUERY&token=SECRET_CUSTOM";
-                const base = "GET http://REDACTED@127.0.0.1:59368/api/useronly?";
+                const base = "GET http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/useronly?";
                 Assert.equal(base + "sig=REDACTED&token=SECRET_CUSTOM", fieldRedaction(input, config), "Default mode");
                 config.redactUrls = false;
                 Assert.equal(input, fieldRedaction(input, config), "Boolean disable");
@@ -2830,6 +2830,9 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 Assert.equal(base + "sig=SECRET_QUERY&token=REDACTED", fieldRedaction(input, config), "Custom replacement");
                 config.redactUrls = UrlRedactionOptions.appendToDefault;
                 Assert.equal(base + "sig=REDACTED&token=REDACTED", fieldRedaction(input, config), "Custom append");
+                config.redactUrls = true;
+                Assert.equal(base + "sig=REDACTED&token=SECRET_CUSTOM", fieldRedaction(input, config),
+                    "Boolean enable preserves the username");
             }
         });
 
@@ -2882,7 +2885,9 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 const cases = [
                     ["//user:password@Example.COM:8443/api?sig=secret&q=two words#part@keep",
                         "//REDACTED:REDACTED@Example.COM:8443/api?sig=REDACTED&q=two words#part@keep"],
-                    ["//SECRET_TOKEN@example.com/api", "//REDACTED@example.com/api"],
+                    ["//SECRET_TOKEN@example.com/api", "//SECRET_TOKEN@example.com/api"],
+                    ["//user%3Aname@example.com:8443/api?next=user:password@other&sig=secret#part:keep",
+                        "//user%3Aname@example.com:8443/api?next=user:password@other&sig=REDACTED#part:keep"],
                     ["//user%40alias:p%3Ass@example.com/api", "//REDACTED:REDACTED@example.com/api"],
                     ["//trusted.example@user:password@[::1]:8443/api", "//REDACTED:REDACTED@[::1]:8443/api"],
                     ["//" + "u".repeat(300) + ":" + "p".repeat(300) + "@example.com/api",
@@ -2964,11 +2969,11 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     ["https://trusted.example@SECRET_USER:SECRET_PASSWORD@other.example/path",
                         "https://REDACTED:REDACTED@other.example/path"],
                     ["https://SECRET_USER@[2001:db8::1]:8443/a%2Fb?sig=SECRET_QUERY#part@keep",
-                        "https://REDACTED@[2001:db8::1]:8443/a%2Fb?sig=REDACTED#part@keep"],
+                        "https://SECRET_USER@[2001:db8::1]:8443/a%2Fb?sig=REDACTED#part@keep"],
                     ["HtTpS://SECRET_USER:SECRET_PASSWORD@Example.COM.:0443/path%5Ckeep?next=%2F%2Fother.example",
                         "HtTpS://REDACTED:REDACTED@Example.COM.:0443/path%5Ckeep?next=%2F%2Fother.example"],
-                    ["https://SECRET_USER@host%40other.example/path", "https://REDACTED@host%40other.example/path"],
-                    ["https://SECRET_USER@host%2Fother.example/path", "https://REDACTED@host%2Fother.example/path"],
+                    ["https://SECRET_USER@host%40other.example/path", "https://SECRET_USER@host%40other.example/path"],
+                    ["https://SECRET_USER@host%2Fother.example/path", "https://SECRET_USER@host%2Fother.example/path"],
                     ["https://user%2540alias:pass%253Avalue@example.com?sig=SECRET%0D%0AHeader%3Avalue&q=%2500",
                         "https://REDACTED:REDACTED@example.com?sig=REDACTED&q=%2500"]
                 ];

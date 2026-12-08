@@ -449,8 +449,9 @@ function redactUserInfo(url: string): string {
         const atIndex = strLastIndexOf(authority, "@");
         if (atIndex > 0 && atIndex < authority.length - 1) {
             const userInfo = strSubstring(authority, 0, atIndex);
-            const redacted = strIndexOf(userInfo, ":") === -1 ? STR_REDACTED : STR_REDACTED + ":" + STR_REDACTED;
-            return match[1] + redacted + strSubstring(url, match[1].length + atIndex);
+            if (strIndexOf(userInfo, ":") !== -1) {
+                return match[1] + STR_REDACTED + ":" + STR_REDACTED + strSubstring(url, match[1].length + atIndex);
+            }
         }
     }
     return url;

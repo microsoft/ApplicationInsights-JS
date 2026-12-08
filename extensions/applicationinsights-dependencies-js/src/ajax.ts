@@ -907,7 +907,7 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                                         // If we have a polyfil and XHR instrumented then let XHR report otherwise we get duplicates
                                         !(isPolyfill && _xhrInitialized)) {
                                     let ctx = callDetails.ctx();
-                                    fetchData = _createFetchRecord(input, init);
+                                    fetchData = _createFetchRecord(input, init, ctx);
                                     let newInit = _self.includeCorrelationHeaders(fetchData, input, init);
                                     if (newInit !== init) {
                                         callDetails.set(1, newInit);
@@ -919,6 +919,8 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                                 if (!_disableFetchTracking) {
                                     let fetchData = callDetails.ctx().data;
                                     if (fetchData) {
+                                        // Keep this request's lookup key local to its promise callbacks.
+                                        const perfRequestUrl = callDetails.ctx().perfRequestUrl;
                                         // Replace the result with the new promise from this code
                                         callDetails.rslt = callDetails.rslt.then((response: any) => {
                                             _reportFetchMetrics(callDetails, (response||{}).status, input, response, fetchData, () => {
@@ -940,12 +942,13 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                                                 }
         
                                                 return ajaxResponse;
-                                            });
+                                            }, undefined, perfRequestUrl);
         
                                             return response;
                                         })
                                             .catch((reason: any) => {
-                                                _reportFetchMetrics(callDetails, 0, input, null, fetchData, null, { error: reason.message || dumpObj(reason) });
+                                                _reportFetchMetrics(callDetails, 0, input, null, fetchData, null,
+                                                    { error: reason.message || dumpObj(reason) }, perfRequestUrl);
                                                 throw reason;
                                             });
                                     }
@@ -1378,12 +1381,15 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                 }
             }
 
-            function _findPerfResourceEntry(initiatorType:string, ajaxData:IAjaxRecordInternal, trackCallback:() => void, reportError:(e:any) => void): void {
+            function _findPerfResourceEntry(initiatorType:string, ajaxData:IAjaxRecordInternal, trackCallback:() => void,
+                reportError:(e:any) => void, perfRequestUrl?:string): void {
                 let perfMark = ajaxData.perfMark;
                 let performance = getPerformance();
                 let maxAttempts = _maxAjaxPerfLookupAttempts;
                 let retryDelay = _ajaxPerfLookupDelay;
-                let requestUrl = ajaxData.requestUrl;
+                let requestUrl = perfRequestUrl || ajaxData.requestUrl;
+                const queryIndex = perfRequestUrl ? strIndexOf(requestUrl, "?") : -1;
+                const requestQuery = queryIndex === -1 ? null : strSplit(strSubstr(requestUrl, queryIndex), "#")[0];
                 let attempt = 0;
                 (function locateResourceTiming() {
                     try {
@@ -1396,6 +1402,8 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                                 if (entry) {
                                     if (entry.entryType === "resource") {
                                         if ((entry as PerformanceResourceTiming).initiatorType === initiatorType &&
+                                                (requestQuery === null || requestQuery ===
+                                                    strSplit(strSubstr(entry.name, strIndexOf(entry.name, "?")), "#")[0]) &&
                                                 (_indexOf(entry.name, requestUrl) !== -1 || _indexOf(requestUrl, entry.name) !== -1)) {
 
                                             perfTiming = entry as PerformanceResourceTiming;
@@ -1440,7 +1448,7 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                 })();
             }
 
-            function _createFetchRecord(input?: Request | string, init?: RequestInit): IAjaxRecordInternal {
+            function _createFetchRecord(input?: Request | string, init?: RequestInit, ctx?: any): IAjaxRecordInternal {
                 let ajaxData = _startSpan();
                 ajaxData.requestSentTime = dateTimeUtilsNow();
                 ajaxData.errorStatusText = _enableAjaxErrorStatusText;
@@ -1458,6 +1466,7 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                     }
                 }
 
+                const originalUrl = requestUrl;
                 if (_self.core && _self.core.config) {
                     requestUrl = fieldRedaction(requestUrl, _self.core.config);
                 }
@@ -1484,6 +1493,10 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
 
                 ajaxData.requestHeaders = requestHeaders;
                 _createMarkId(STR_FETCH, ajaxData);
+                if (ctx && ajaxData.perfMark && originalUrl !== requestUrl) {
+                    // Private lookup key only; keep record redaction and request setup in their existing order.
+                    ctx.perfRequestUrl = originalUrl;
+                }
 
                 return ajaxData;
             }
@@ -1508,7 +1521,9 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                 return result;
             }
 
-            function _reportFetchMetrics(callDetails: IInstrumentCallDetails, status: number, input: Request, response: Response | string, ajaxData: IAjaxRecordInternal, getResponse:() => IAjaxRecordResponse, properties?: { [key: string]: any }): void {
+            function _reportFetchMetrics(callDetails: IInstrumentCallDetails, status: number, input: Request, response: Response | string,
+                ajaxData: IAjaxRecordInternal, getResponse:() => IAjaxRecordResponse, properties?: { [key: string]: any },
+                perfRequestUrl?: string): void {
                 if (!ajaxData) {
                     return;
                 }
@@ -1554,7 +1569,7 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
                     _endSpan(ajaxData, dependency, properties);
                 }, (e) => {
                     _reportFetchError(_eInternalMessageId.FailedMonitorAjaxGetCorrelationHeader, e, null);
-                });
+                }, perfRequestUrl);
             }
 
             function _getFetchCorrelationContext(response: Response): string {

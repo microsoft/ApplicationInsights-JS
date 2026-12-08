@@ -6,7 +6,7 @@ import { DisabledPropertyName, IConfig, DistributedTracingModes, RequestHeaders,
 import {
     AppInsightsCore, IConfiguration, ITelemetryItem, ITelemetryPlugin, IChannelControls, _eInternalMessageId,
     getPerformance, getGlobalInst, getGlobal, generateW3CId, arrForEach,
-    ActiveStatus, UrlRedactionOptions
+    ActiveStatus, InstrumentFunc, UrlRedactionOptions
 } from "@microsoft/applicationinsights-core-js";
 import { IDependencyListenerDetails } from "../../../src/DependencyListener";
 import { TestChannelPlugin } from "./TestChannelPlugin";
@@ -99,7 +99,9 @@ export class AjaxTests extends AITestClass {
                         "http://127.0.0.1:18731/api/space?q=two words&sig=REDACTED"],
                     ["http://alice:SECRET_LONG_" + "p".repeat(300) + "@127.0.0.1:59368/api/longpw",
                         "http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw"],
-                    ["http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/useronly", "http://REDACTED@127.0.0.1:59368/api/useronly"],
+                    ["http://alice@127.0.0.1:59368/api/useronly", "http://alice@127.0.0.1:59368/api/useronly"],
+                    ["http://alice@127.0.0.1:59368/api/useronly?sig=SECRET_QUERY",
+                        "http://alice@127.0.0.1:59368/api/useronly?sig=REDACTED"],
                     ["http://alice:SECRET_PASSWORD@127.0.0.1:59368/api/userinfo",
                         "http://REDACTED:REDACTED@127.0.0.1:59368/api/userinfo"],
                     ["http://127.0.0.1:59368/api/axios?sv=2024-11-04&sig=SECRET_AXIOS",
@@ -169,6 +171,9 @@ export class AjaxTests extends AITestClass {
                     ["http://127.0.0.1:18731/api/fetch?sig=secret stuff", "http://127.0.0.1:18731/api/fetch?sig=REDACTED"],
                     ["http://127.0.0.1:18731/api/space?q=two words&sig=secret-stuff",
                         "http://127.0.0.1:18731/api/space?q=two words&sig=REDACTED"],
+                    ["http://alice@127.0.0.1:59368/api/useronly", "http://alice@127.0.0.1:59368/api/useronly"],
+                    ["http://alice@127.0.0.1:59368/api/useronly?sig=secret",
+                        "http://alice@127.0.0.1:59368/api/useronly?sig=REDACTED"],
                     ["http://" + "u".repeat(300) + ":secret_" + "p".repeat(300) + "@127.0.0.1:59368/api/longpw",
                         "http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw"]
                 ];
@@ -288,8 +293,8 @@ export class AjaxTests extends AITestClass {
                     this.fakeFetchAutoRespond = false;
                     this.useFakeFetch = false;
                 });
-                const rawUrl = "http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/fetch?sig=SECRET_QUERY&q=two words";
-                const redactedUrl = "http://REDACTED@127.0.0.1:59368/api/fetch?sig=REDACTED&q=two words";
+                const rawUrl = "http://alice@127.0.0.1:59368/api/fetch?sig=SECRET_QUERY&q=two words";
+                const redactedUrl = "http://alice@127.0.0.1:59368/api/fetch?sig=REDACTED&q=two words";
                 const trackSpy = this.sandbox.spy(core, "track");
                 const recordUrls: string[] = [];
                 const ajax = this._ajax;
@@ -302,10 +307,9 @@ export class AjaxTests extends AITestClass {
                     Assert.equal(1, trackSpy.callCount, "Fetch is tracked once");
                     Assert.equal(1, fetchSpy.callCount, "The underlying fetch is called once");
                     Assert.strictEqual(rawUrl, fetchSpy.lastCall.args[0], "The original fetch string is forwarded");
-                    Assert.equal(redactedUrl, recordUrls[0],
-                        "The original fieldRedaction call redacts the URL before storing the fetch record");
+                    Assert.equal(redactedUrl, recordUrls[0], "The fetch record is redacted before correlation handling");
                     const data = trackSpy.lastCall.args[0].baseData;
-                    Assert.equal("GET " + redactedUrl, data.name, "Dependency name uses the redacted string");
+                    Assert.equal("GET " + redactedUrl, data.name, "Dependency name is redacted at telemetry creation");
                     Assert.equal(-1, JSON.stringify(data).indexOf("SECRET_"), "Telemetry still redacts the original URL");
                 }).then(() => {
                     core.config.redactUrls = false;
@@ -313,6 +317,23 @@ export class AjaxTests extends AITestClass {
                         Assert.equal(2, fetchSpy.callCount, "The second request reaches the underlying fetch");
                         Assert.equal(rawUrl, recordUrls[1], "Disabling redaction preserves the string");
                         Assert.strictEqual(rawUrl, fetchSpy.lastCall.args[0], "Disabling redaction does not change the request input");
+                        Assert.equal("GET " + rawUrl, trackSpy.lastCall.args[0].baseData.name,
+                            "Disabling redaction preserves telemetry's original URL");
+                    });
+                }).then(() => {
+                    core.config.redactUrls = true;
+                    const init = {
+                        get method() {
+                            core.config.redactUrls = false;
+                            return "POST";
+                        }
+                    };
+                    return fetch(rawUrl, init).then(() => {
+                        Assert.equal(false, core.config.redactUrls, "The existing method getter is still evaluated");
+                        Assert.equal(redactedUrl, recordUrls[2], "URL redaction still occurs before request method access");
+                        Assert.equal("POST " + redactedUrl, trackSpy.lastCall.args[0].baseData.name,
+                            "Changing settings inside a method getter does not undo the existing redaction order");
+                        Assert.strictEqual(rawUrl, fetchSpy.lastCall.args[0], "Request options do not change the original URL");
                     });
                 });
             }
@@ -4451,6 +4472,168 @@ export class AjaxPerfTrackTests extends AITestClass {
             }
         });
 
+
+        arrForEach([1, 2, 0], (lookupAttempt) => {
+            this.testCase({
+                name: "AjaxPerf: AWS-signed fetches match original resource URLs on lookup " + lookupAttempt,
+                useFakeTimers: true,
+                test: () => {
+                    const responses: { resolve: (value: Response) => void; reject: (reason: any) => void }[] = [];
+                    const fetchCalls = this.hookFetch<Response>((resolve, reject) => responses.push({ resolve, reject }));
+                    const performance = getPerformance();
+                    let lookups = 0;
+                    let resources: PerformanceResourceTiming[] = [];
+                    this.sandbox.stub(performance, "getEntries").callsFake(() => {
+                        lookups++;
+                        return this._perfEntries.concat(lookupAttempt && lookups >= lookupAttempt ? resources : []);
+                    });
+                    const otherContexts: any[] = [];
+                    const hookCallbacks = {
+                        rsp: (details) => {
+                            const ctx = details.ctx();
+                            ctx.perfRequestUrl = "another hook's lookup key";
+                            otherContexts.push(ctx);
+                        }
+                    };
+                    // Exercise hooks registered both before and after the dependency monitor.
+                    let otherHook = lookupAttempt === 2 ? InstrumentFunc(getGlobal(), "fetch", hookCallbacks) : null;
+                    this.onDone(() => otherHook && otherHook.rm());
+                    this._ajax = new AjaxMonitor();
+                    const core = new AppInsightsCore();
+                    core.initialize({
+                        instrumentationKey: "instrumentation_key",
+                        extensionConfig: {
+                            [this._ajax.identifier]: {
+                                disableFetchTracking: false,
+                                enableAjaxPerfTracking: true,
+                                maxAjaxPerfLookupAttempts: 2,
+                                ajaxPerfLookupDelay: 1
+                            }
+                        }
+                    }, [this._ajax, new TestChannelPlugin()]);
+                    this.onDone(() => {
+                        core.unload(false);
+                        this._ajax = null;
+                    });
+                    const trackSpy = this.sandbox.spy(core, "track");
+                    const recordSpy = this.sandbox.spy(this._ajax, "includeCorrelationHeaders");
+                    otherHook = otherHook || InstrumentFunc(getGlobal(), "fetch", hookCallbacks);
+                    const base = "http://localhost:9001/api/s3?X-Amz-Algorithm=AWS4-HMAC-SHA256";
+                    const redacted = base + "&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED&X-Amz-Signature=REDACTED";
+                    for (let i = 0; i < 5; i++) {
+                        const redact = i !== 2;
+                        const perfEnabled = i !== 3;
+                        core.config.redactUrls = redact;
+                        core.config.extensionConfig[this._ajax.identifier].enableAjaxPerfTracking = perfEnabled;
+                        this.clock.tick(1);
+                        lookups = 0;
+                        const url = base + "&X-Amz-Credential=SECRET_CREDENTIAL&X-Amz-Security-Token=SECRET_TOKEN"
+                            + "&X-Amz-Signature=SECRET_" + i;
+                        const decoy = base + "&X-Amz-Credential=SECRET_CREDENTIAL&X-Amz-Security-Token=SECRET_TOKEN"
+                            + "&X-Amz-Signature=SECRET_DECOY";
+                        let response: Response;
+                        let error: any;
+                        const input = i === 1 ? new Request(url, { method: "POST" }) : url;
+                        fetch(input).then((value) => response = value, (reason) => error = reason);
+                        const record = recordSpy.lastCall.args[0] as any;
+                        Assert.equal(redact ? redacted : url, record.requestUrl, "Fetch record retains configured URL redaction");
+                        Assert.equal(false, "perfRequestUrl" in record, "The original lookup URL is not exposed on the record");
+                        // Keep a different signature inside the lookup window to detect matching by redacted URL or path alone.
+                        this.addPerfEntry({ entryType: "resource", initiatorType: "fetch", name: decoy,
+                            startTime: performance.now(), duration: 999, transferSize: 9999 });
+                        if (redact) {
+                            this.addPerfEntry({ entryType: "resource", initiatorType: "fetch", name: url + "2",
+                                startTime: performance.now(), duration: 998, transferSize: 9998 });
+                            this.addPerfEntry({ entryType: "resource", initiatorType: "fetch", name: url.slice(0, -1),
+                                startTime: performance.now(), duration: 997, transferSize: 9997 });
+                        }
+                        resources = [{ entryType: "resource", initiatorType: "fetch", name: url,
+                            startTime: performance.now(), duration: 10 + i, transferSize: 123 + i,
+                            encodedBodySize: 80 + i, decodedBodySize: 100 + i,
+                            requestStart: 1, responseStart: 4, responseEnd: 8 } as PerformanceResourceTiming];
+                        const expectedResponse = new Response("", { status: 200 });
+                        const expectedError = new Error("Expected fetch rejection");
+                        if (i === 4) {
+                            responses[i].reject(expectedError);
+                        } else {
+                            responses[i].resolve(expectedResponse);
+                        }
+                        if (perfEnabled && lookupAttempt !== 1) {
+                            Assert.equal(i, trackSpy.callCount, "Telemetry waits for the original URL's resource timing entry");
+                            this.clock.tick(1);
+                        }
+                        if (i === 4) {
+                            Assert.strictEqual(expectedError, error, "Fetch preserves the original rejection");
+                        } else {
+                            Assert.strictEqual(expectedResponse, response, "Fetch still returns the original response");
+                        }
+                        Assert.equal(i + 1, trackSpy.callCount, "Each signed fetch is tracked once");
+                        Assert.strictEqual(input, fetchCalls[i].input, "The underlying fetch receives the original signed input");
+                        if (i === 1) {
+                            Assert.equal(url, (input as Request).url, "The Request URL remains unchanged");
+                            Assert.equal("POST", (input as Request).method, "The Request method remains unchanged");
+                        }
+                        Assert.equal("another hook's lookup key", otherContexts[i].perfRequestUrl,
+                            "Performance lookup does not read or clear another hook's context");
+                        Assert.equal(redact ? redacted : url, record.requestUrl, "Resource lookup does not expose the original URL");
+                        Assert.equal(false, "perfRequestUrl" in record, "Resource lookup does not add fields to the record");
+                        const data = trackSpy.lastCall.args[0].baseData;
+                        Assert.equal((i === 1 ? "POST " : "GET ") + (redact ? redacted : url), data.name,
+                            "Dependency name respects the existing request method and URL redaction");
+                        if (redact) {
+                            Assert.equal(-1, JSON.stringify(trackSpy.lastCall.args[0]).indexOf("SECRET_"),
+                                "The original lookup URL is never copied into telemetry");
+                        }
+                        if (perfEnabled) {
+                            Assert.equal(lookupAttempt || 2, lookups, "Lookup completes or exhausts the configured retry count");
+                            const perf = data.properties.ajaxPerf;
+                            if (lookupAttempt) {
+                                Assert.equal(undefined, perf.missing, "Signed URL matching does not exhaust lookup retries");
+                                Assert.equal(10 + i, perf.duration,
+                                    "The correct signature's timing is used, not a decoy or earlier request");
+                                Assert.equal(123 + i, perf.transferSize, "Transfer size is retained");
+                                Assert.equal(80 + i, perf.encodedBodySize, "Encoded size is retained");
+                                Assert.equal(100 + i, perf.decodedBodySize, "Decoded size is retained");
+                                Assert.equal("00:00:00.004", perf.response, "Response timing is retained");
+                            } else {
+                                Assert.equal(2, perf.missing, "A missing entry reports the exhausted retries");
+                                Assert.equal(undefined, perf.duration, "A different signature's resource entry is not used");
+                            }
+                        } else {
+                            Assert.equal(0, lookups, "Disabling performance tracking at runtime skips resource lookup");
+                            Assert.equal(undefined, data.properties.ajaxPerf, "No performance data is added while disabled");
+                        }
+                    }
+
+                    if (lookupAttempt) {
+                        core.config.redactUrls = true;
+                        core.config.extensionConfig[this._ajax.identifier].enableAjaxPerfTracking = true;
+                        this.clock.tick(1);
+                        const urls = [base + "&X-Amz-Signature=SECRET_FIRST", base + "&X-Amz-Signature=SECRET_SECOND"];
+                        const results: Response[] = [];
+                        arrForEach(urls, (url, i) => {
+                            fetch(url).then((value) => results[i] = value);
+                        });
+                        resources = urls.map((url, i) => ({ entryType: "resource", initiatorType: "fetch", name: url,
+                            startTime: performance.now(), duration: 20 + i, transferSize: 200 + i } as PerformanceResourceTiming));
+                        lookups = lookupAttempt;
+                        arrForEach([1, 0], (index, i) => {
+                            const response = new Response("", { status: 200 });
+                            responses[5 + index].resolve(response);
+                            Assert.strictEqual(response, results[index], "Overlapping fetches preserve their own responses");
+                            Assert.equal(6 + i, trackSpy.callCount, "Each overlapping fetch is tracked once");
+                            const data = trackSpy.lastCall.args[0].baseData;
+                            Assert.equal(20 + index, data.properties.ajaxPerf.duration,
+                                "Out-of-order completion matches this request's original lookup key");
+                            Assert.equal(200 + index, data.properties.ajaxPerf.transferSize, "Request-specific size is preserved");
+                            Assert.equal(-1, JSON.stringify(data).indexOf("SECRET_"), "Overlapping telemetry stays redacted");
+                            Assert.equal("another hook's lookup key", otherContexts[5 + index].perfRequestUrl,
+                                "Overlapping requests do not modify another hook's state");
+                        });
+                    }
+                }
+            });
+        });
 
         this.testCase({
             name: "AjaxPerf: check that performance tracking is included for fetch requests when enabled when the fetch has a delayed promise",
