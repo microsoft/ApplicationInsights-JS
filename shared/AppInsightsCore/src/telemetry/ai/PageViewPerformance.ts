@@ -3,6 +3,7 @@
 
 import { strNotSpecified } from "../../constants/Constants";
 import { FieldType } from "../../enums/ai/Enums";
+import { IConfiguration } from "../../interfaces/ai/IConfiguration";
 import { IDiagnosticLogger } from "../../interfaces/ai/IDiagnosticLogger";
 import { IPageViewPerformanceTelemetry } from "../../interfaces/ai/IPageViewPerformanceTelemetry";
 import { IPageViewPerfData } from "../../interfaces/ai/contracts/IPageViewPerfData";
@@ -99,11 +100,12 @@ export class PageViewPerformance implements IPageViewPerfData, ISerializable {
     /**
      * Constructs a new instance of the PageEventTelemetry object
      */
-    constructor(logger: IDiagnosticLogger, name: string, url: string, unused: number, properties?: { [key: string]: string }, measurements?: { [key: string]: number }, cs4BaseData?: IPageViewPerformanceTelemetry) {
+    constructor(logger: IDiagnosticLogger, name: string, url: string, unused: number, properties?: { [key: string]: string },
+        measurements?: { [key: string]: number }, cs4BaseData?: IPageViewPerformanceTelemetry, config?: IConfiguration) {
         let _self = this;
 
         _self.ver = 2;
-        _self.url = dataSanitizeUrl(logger, url);
+        _self.url = dataSanitizeUrl(logger, url, config);
         _self.name = dataSanitizeString(logger, name) || strNotSpecified;
 
         _self.properties = dataSanitizeProperties(logger, properties);

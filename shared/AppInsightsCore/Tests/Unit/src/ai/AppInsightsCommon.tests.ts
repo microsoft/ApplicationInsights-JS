@@ -351,6 +351,17 @@ export class ApplicationInsightsTests extends AITestClass {
                 Assert.equal(true, result.indexOf("REDACTED") > -1, "Redaction should happen before truncation");
                 Assert.ok(loggerStub.calledOnce, "Logger should be called once for oversized URL");
 
+                const spacedValueUrl = "GET https://example.com/api?sig=" + strRepeat("secret ", MAX_URL_LENGTH);
+                Assert.equal("GET https://example.com/api?sig=REDACTED", dataSanitizeUrl(this.logger, spacedValueUrl, config),
+                    "The complete spaced query value is redacted before checking the maximum length");
+                Assert.ok(loggerStub.calledOnce, "A short redacted dependency name does not produce a truncation warning");
+
+                const longCredentialsUrl = "GET http://" + strRepeat("u", MAX_URL_LENGTH) + ":" + strRepeat("p", MAX_URL_LENGTH)
+                    + "@127.0.0.1:59368/api/longpw?sig=secret";
+                Assert.equal("GET http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw?sig=REDACTED",
+                    dataSanitizeUrl(this.logger, longCredentialsUrl, config), "Credentials are fully redacted before URL truncation");
+                Assert.ok(loggerStub.calledOnce, "Long credentials do not trigger truncation after being redacted");
+
                 loggerStub.restore();
             }
         });
@@ -382,12 +393,20 @@ export class ApplicationInsightsTests extends AITestClass {
             test: () => {
                 // URLs with sensitive query parameters
                 let config = {} as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&normal=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&normal=value";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&normal=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=key%2Fregion%2Fs3&X-Amz-Security-Token=token%2Bvalue#section";
+                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&normal=value"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED#section";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);
                 Assert.equal(expectedRedactedUrl, result);
+
+                config.redactUrls = false;
+                Assert.equal(urlWithSensitiveParams, dataSanitizeUrl(this.logger, urlWithSensitiveParams, config));
+
+                config.redactUrls = true;
+                Assert.equal(expectedRedactedUrl, dataSanitizeUrl(this.logger, urlWithSensitiveParams, config));
             }
         });
         this.testCase({
@@ -398,8 +417,10 @@ export class ApplicationInsightsTests extends AITestClass {
                     redactUrls: UrlRedactionOptions.appendToDefault,
                     redactQueryParams: ["authorize", "api_key", "password"]
                 } as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&authorize=REDACTED";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expectedRedactedUrl = "https://example.com/api?Signature=REDACTED&authorize=REDACTED"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);
@@ -415,8 +436,10 @@ export class ApplicationInsightsTests extends AITestClass {
                     redactUrls: UrlRedactionOptions.replaceDefault,
                     redactQueryParams: ["authorize", "api_key", "password"]
                 } as IConfiguration;
-                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value";
-                const expectedRedactedUrl = "https://example.com/api?Signature=secret&authorize=REDACTED";
+                const urlWithSensitiveParams = "https://example.com/api?Signature=secret&authorize=value"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expectedRedactedUrl = "https://example.com/api?Signature=secret&authorize=REDACTED"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
 
                 // Act & Assert
                 const result = dataSanitizeUrl(this.logger, urlWithSensitiveParams, config);

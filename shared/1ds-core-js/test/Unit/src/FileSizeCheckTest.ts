@@ -51,7 +51,7 @@ function _checkSize(checkType: string, maxSize: number, size: number, isNightly:
 }
 
 export class FileSizeCheckTest extends AITestClass {
-    private readonly MAX_BUNDLE_SIZE = 90;
+    private readonly MAX_BUNDLE_SIZE = 91;
     private readonly MAX_DEFLATE_SIZE = 38;
     private readonly bundleFilePath = "../bundle/es5/ms.core.min.js";
 

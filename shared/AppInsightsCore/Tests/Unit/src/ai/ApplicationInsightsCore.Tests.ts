@@ -2130,9 +2130,10 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 let config = {
                     redactUrls: false,
                 } as IConfiguration;
-                const url = "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue#section2";
+                const url = "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token#section2";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://username:password@example.com:8443/path/to/resource?sig=secret&color=blue#section2",
+                Assert.equal(redactedLocation, url,
                     "URL should not redact credentials and sensitive query parameters when redaction is disabled in config");
             }
         });
@@ -2222,6 +2223,261 @@ export class ApplicationInsightsCoreTests extends AITestClass {
         });
 
         this.testCase({
+            name: "FieldRedaction: should preserve HTTP method tokens when redacting URL references",
+            test: () => {
+                const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "PROPFIND",
+                    "M-SEARCH", "get", "CUSTOM!#$%&'*+-.^_`|~0123456789"];
+                const urls = [
+                    ["http://127.0.0.1:18731/api/xhr?sig=secret", "http://127.0.0.1:18731/api/xhr?sig=REDACTED"],
+                    ["https://user:pass@example.com:8443/api?sig=secret#part",
+                        "https://REDACTED:REDACTED@example.com:8443/api?sig=REDACTED#part"],
+                    ["https://[::1]:8443/api?sig=secret", "https://[::1]:8443/api?sig=REDACTED"],
+                    ["custom+scheme.2://user:pass@example.com?sig=secret",
+                        "custom+scheme.2://REDACTED:REDACTED@example.com?sig=REDACTED"],
+                    ["//example.com/api?sig=secret", "//example.com/api?sig=REDACTED"],
+                    ["//user:password@example.com/api?sig=secret", "//REDACTED:REDACTED@example.com/api?sig=REDACTED"],
+                    ["/api/xhr?sig=secret", "/api/xhr?sig=REDACTED"],
+                    ["../api/xhr?sig=secret", "../api/xhr?sig=REDACTED"],
+                    ["./api/xhr?sig=secret", "./api/xhr?sig=REDACTED"],
+                    ["api/xhr?sig=secret", "api/xhr?sig=REDACTED"],
+                    ["?sig=secret", "?sig=REDACTED"],
+                    ["https://user:pass@example.com", "https://REDACTED:REDACTED@example.com"]
+                ];
+                for (let i = 0; i < methods.length; i++) {
+                    for (let j = 0; j < urls.length; j++) {
+                        const input = methods[i] + " " + urls[j][0];
+                        const expected = methods[i] + " " + urls[j][1];
+                        Assert.equal(expected, fieldRedaction(input, undefined), input);
+                        Assert.equal(expected, fieldRedaction(expected, undefined), "Repeated redaction preserves " + expected);
+                    }
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: should allow literal spaces only in query values without reserializing URLs",
+            test: () => {
+                const urls = [
+                    ["GET http://127.0.0.1:18731/api/xhr?sv=2024-11-04&se=2026-11-19&sp=r&sig=secret stuff",
+                        "GET http://127.0.0.1:18731/api/xhr?sv=2024-11-04&se=2026-11-19&sp=r&sig=REDACTED"],
+                    ["http://127.0.0.1:18731/api/space?q=two words&sig=secret-stuff",
+                        "http://127.0.0.1:18731/api/space?q=two words&sig=REDACTED"],
+                    ["https://example.com?sig= secret stuff &q=two words#part?keep=yes",
+                        "https://example.com?sig=REDACTED&q=two words#part?keep=yes"],
+                    ["https://example.com?sig= &sig=&sig=two words&flag&empty=",
+                        "https://example.com?sig=REDACTED&sig=&sig=REDACTED&flag&empty="],
+                    ["https://example.com?q=a=b c&sig=a=b c", "https://example.com?q=a=b c&sig=REDACTED"],
+                    ["/api?q=https://other.com/?a=two words&sig=secret", "/api?q=https://other.com/?a=two words&sig=REDACTED"],
+                    ["?q=two words&sig=secret", "?q=two words&sig=REDACTED"],
+                    ["HtTpS://Example.Com:443/a%20b?q=two+words%20more words&sig=secret%20stuff",
+                        "HtTpS://Example.Com:443/a%20b?q=two+words%20more words&sig=REDACTED"],
+                    ["https://example.com?q=%26sig%3Dkeep this&sig=hide%26more%3Ddata",
+                        "https://example.com?q=%26sig%3Dkeep this&sig=REDACTED"],
+                    ["https://example.com?%73ig=keep this&Sig=keep this&sig=hide this",
+                        "https://example.com?%73ig=keep this&Sig=keep this&sig=REDACTED"],
+                    ["https://example.com?q=two words&sig=%gg%zz", "https://example.com?q=two words&sig=REDACTED"],
+                    ["https://example.com?q=two words&flag#sig=keep", "https://example.com?q=two words&flag#sig=keep"],
+                    ["GET /api?&q=two words&&sig=secret&", "GET /api?&q=two words&&sig=REDACTED&"],
+                    ["/api?&&sig=secret&&", "/api?&&sig=REDACTED&&"],
+                    ["/api/a:b?q=two words&sig=secret", "/api/a:b?q=two words&sig=REDACTED"],
+                    ["GET https://example.com?q=two words", "GET https://example.com?q=two words"],
+                    ["GET https://Example.Com:443/a%20b?sig=secret  stuff&q=  two   words  #part",
+                        "GET https://Example.Com:443/a%20b?sig=REDACTED&q=  two   words  #part"],
+                    ["POST /api?sig=secret&q=two  words  ", "POST /api?sig=REDACTED&q=two  words  "],
+                    ["/api?sig=secret&q=two  words  ", "/api?sig=REDACTED&q=two  words  "],
+                    ["GET /api?q=  two   words  ", "GET /api?q=  two   words  "]
+                ];
+                for (let i = 0; i < urls.length; i++) {
+                    Assert.equal(urls[i][1], fieldRedaction(urls[i][0], undefined), urls[i][0]);
+                }
+
+                const longValue = "word ".repeat(2000);
+                Assert.equal("GET /api?sig=REDACTED&q=" + longValue,
+                    fieldRedaction("GET /api?sig=" + longValue + "&q=" + longValue, undefined),
+                    "Long query values are redacted without changing non-sensitive values");
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: should leave ambiguous whitespace and malformed method prefixes unchanged",
+            test: () => {
+                const urls = [
+                    " GET https://example.com?sig=secret",
+                    "GET  https://example.com?sig=secret",
+                    "GET  /api?sig=secret&q=two  words",
+                    "GET\t https://example.com?sig=secret",
+                    "GET\n https://example.com?sig=secret",
+                    "GET \thttps://example.com?sig=secret",
+                    "G/ET https://example.com?sig=secret",
+                    "GET: https://example.com?sig=secret",
+                    "G?ET https://example.com?sig=secret",
+                    "G@ET https://example.com?sig=secret",
+                    "GÉT https://example.com?sig=secret",
+                    "GET POST https://example.com?sig=secret",
+                    "https://exa mple.com/api?sig=secret",
+                    "GET https://exa mple.com/api?sig=secret",
+                    "https://user name:pass@example.com/api?sig=secret",
+                    "https://example.com/path with spaces?sig=secret",
+                    "GET /path with spaces?sig=secret",
+                    "https://example.com?bad key=value&sig=secret",
+                    "https://example.com?sig=two words&bad key=value",
+                    "https://example.com?sig=two words&bare key",
+                    "https://example.com?sig=two words& key=value",
+                    "https://example.com?sig=two words#fragment with spaces",
+                    "https://example.com#fragment?sig=two words",
+                    "#fragment?sig=two words",
+                    "https://example.com?sig=two words\t",
+                    "https://example.com?sig=two words\r\nInjected: value",
+                    "https://example.com?sig=two words\u0000",
+                    "https://example.com?sig=two words\u007f",
+                    "https://example.com?sig=two words\u00a0",
+                    "https://example.com?sig=two words\u2028",
+                    "https://exa\u0000mple.com?sig=two words",
+                    "https://example.com?sig=two words#part\u007f",
+                    "GET https://example.com/\u0000?sig=secret",
+                    "GET https://example.com?sig=secret\t",
+                    "GET https://example.com?sig=secret\n",
+                    "GET / HTTP/1.1\r\nHost: example.com?sig=secret",
+                    "GET https://user:pass@example.com?sig=secret HTTP/1.1\r\nHost: other.example",
+                    "GET%20https://user:pass@example.com?sig=secret value",
+                    "GET\u00a0https://user:pass@example.com?sig=secret value",
+                    "G(ET https://user:pass@example.com?sig=secret",
+                    "G[ET https://user:pass@example.com?sig=secret",
+                    "GET https://user:pass@example.com?sig=secret#fragment with spaces"
+                ];
+                for (let i = 0; i < urls.length; i++) {
+                    Assert.equal(urls[i], fieldRedaction(urls[i], undefined), urls[i]);
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: malformed-input regression for controls in method-prefixed and spaced-query strings",
+            test: () => {
+                const controls: string[] = [];
+                for (let i = 0; i < 32; i++) {
+                    controls.push(String.fromCharCode(i));
+                }
+                controls.push("\u007f", "\u00a0", "\u1680", "\u2000", "\u2028", "\u2029", "\u202f", "\u205f", "\u3000", "\ufeff");
+                const prefixes = ["", "GET "];
+                for (let i = 0; i < controls.length; i++) {
+                    const control = controls[i];
+                    const methodInputs = [
+                        "G" + control + "ET https://user:pass@example.com?sig=secret&q=two words",
+                        "GET" + control + " https://user:pass@example.com?sig=secret&q=two words",
+                        "GET " + control + "https://user:pass@example.com?sig=secret&q=two words"
+                    ];
+                    for (let j = 0; j < methodInputs.length; j++) {
+                        Assert.equal(methodInputs[j], fieldRedaction(methodInputs[j], undefined),
+                            "Do not reinterpret control variant " + i + " in method boundary " + j);
+                    }
+                    const inputs = [
+                        "https://us" + control + "er:pass@example.com/api?sig=secret&q=two words",
+                        "https://user:pass@exam" + control + "ple.com/api?sig=secret&q=two words",
+                        "https://user:pass@example.com/a" + control + "pi?sig=secret&q=two words",
+                        "https://user:pass@example.com/api?si" + control + "g=secret&q=two words",
+                        "https://user:pass@example.com/api?sig=sec" + control + "ret&q=two words",
+                        "https://user:pass@example.com/api?sig=secret&q=two words#frag" + control + "ment"
+                    ];
+                    for (let j = 0; j < prefixes.length; j++) {
+                        for (let k = 0; k < inputs.length; k++) {
+                            const input = prefixes[j] + inputs[k];
+                            Assert.equal(input, fieldRedaction(input, undefined),
+                                "Do not reinterpret control variant " + i + ", prefix " + j + ", component " + k);
+                        }
+                    }
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: should not extend spaced URL handling to opaque URIs or malformed schemes",
+            test: () => {
+                const bases = [
+                    "data:text/plain,body",
+                    "mailto:user@example.com",
+                    "javascript:alert(1)",
+                    "urn:example:test",
+                    "tel:+1234567890",
+                    "file:///C:/temp/file",
+                    "C:\\temp\\file",
+                    "C:/temp/file",
+                    "\\\\server\\file",
+                    "https:\\\\example.com\\api",
+                    "http:/example.com/api",
+                    "http:example.com/api",
+                    "http:///example.com/api",
+                    "://example.com/api",
+                    "2http://example.com/api",
+                    "ht@tp://example.com/api"
+                ];
+                for (let i = 0; i < bases.length; i++) {
+                    const spaced = bases[i] + "?q=two words&sig=secret";
+                    Assert.equal(spaced, fieldRedaction(spaced, undefined), "Do not reinterpret " + spaced);
+                    Assert.equal("GET " + spaced, fieldRedaction("GET " + spaced, undefined), "Same boundary after method");
+                    const prefixed = "GET " + bases[i] + "?sig=secret";
+                    Assert.equal(prefixed, fieldRedaction(prefixed, undefined), "Method prefix does not validate " + bases[i]);
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: should not treat question marks in fragments as query delimiters",
+            test: () => {
+                const urls = [
+                    "https://example.com/path#fragment?sig=secret",
+                    "GET https://example.com/path#fragment?sig=secret",
+                    "/api#fragment?sig=secret",
+                    "#fragment?sig=secret"
+                ];
+                for (let i = 0; i < urls.length; i++) {
+                    Assert.equal(urls[i], fieldRedaction(urls[i], undefined), urls[i]);
+                }
+                Assert.equal("GET https://REDACTED:REDACTED@example.com#fragment?sig=keep",
+                    fieldRedaction("GET https://user:pass@example.com#fragment?sig=keep", undefined),
+                    "Credentials are still redacted when the question mark belongs to the fragment");
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: should honor runtime configuration for method prefixes and spaces in values",
+            test: () => {
+                const config = {} as IConfiguration;
+                const input = "POST https://user:pass@example.com/api?q=two words&sig=secret stuff&token=custom value#part";
+                const redacted = "POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=REDACTED&token=custom value#part";
+                Assert.equal(redacted, fieldRedaction(input, config), "Defaults redact credentials and sig");
+
+                config.redactUrls = false;
+                Assert.equal(input, fieldRedaction(input, config), "Boolean false disables redaction");
+                config.redactUrls = UrlRedactionOptions.false;
+                Assert.equal(input, fieldRedaction(input, config), "Enum false disables redaction");
+                config.redactUrls = UrlRedactionOptions.usernamePasswordOnly;
+                Assert.equal("POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=secret stuff&token=custom value#part",
+                    fieldRedaction(input, config), "Credentials-only mode preserves query values");
+                config.redactUrls = UrlRedactionOptions.queryParamsOnly;
+                Assert.equal("POST https://user:pass@example.com/api?q=two words&sig=REDACTED&token=custom value#part",
+                    fieldRedaction(input, config), "Query-only mode preserves credentials");
+                config.redactUrls = UrlRedactionOptions.appendToDefault;
+                config.redactQueryParams = ["token"];
+                Assert.equal("POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=REDACTED&token=REDACTED#part",
+                    fieldRedaction(input, config), "Append mode includes custom values with spaces");
+                config.redactUrls = UrlRedactionOptions.replaceDefault;
+                Assert.equal("POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=secret stuff&token=REDACTED#part",
+                    fieldRedaction(input, config), "Replace mode preserves default parameters");
+                config.redactQueryParams = [];
+                Assert.equal("POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=secret stuff&token=custom value#part",
+                    fieldRedaction(input, config), "An empty replacement list still redacts credentials");
+                config.redactQueryParams = undefined;
+                Assert.equal("POST https://REDACTED:REDACTED@example.com/api?q=two words&sig=secret stuff&token=custom value#part",
+                    fieldRedaction(input, config), "An omitted replacement list still redacts credentials");
+                config.redactUrls = true;
+                Assert.equal(redacted, fieldRedaction(input, config), "Boolean true restores defaults");
+                config.redactUrls = UrlRedactionOptions.true;
+                Assert.equal(redacted, fieldRedaction(input, config), "Enum true restores defaults");
+            }
+        });
+
+        this.testCase({
             name: "FieldRedaction: should handle file URLs",
             test: () => {
                 let config = {} as IConfiguration;
@@ -2247,10 +2503,19 @@ export class ApplicationInsightsCoreTests extends AITestClass {
             name: "FieldRedaction: should handle URLs with multiple query parameters to redact",
             test: () => {
                 let config = {} as IConfiguration;
-                const url = "https://example.com/path?sig=secret&X-Goog-Signature=anothersecret&AWSAccessKeyId=keyvalue&color=blue";
+                const url = "https://example.com/path?sig=secret&X-Goog-Signature=anothersecret&AWSAccessKeyId=keyvalue"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=key%2Fregion%2Fs3&X-Amz-Security-Token=token%2Bvalue&color=blue#section";
+                const expected = "https://example.com/path?sig=REDACTED&X-Goog-Signature=REDACTED&AWSAccessKeyId=REDACTED"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED&color=blue#section";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://example.com/path?sig=REDACTED&X-Goog-Signature=REDACTED&AWSAccessKeyId=REDACTED&color=blue",
+                Assert.equal(redactedLocation, expected,
                     "URL with multiple sensitive query parameters should have all sensitive parameters redacted");
+
+                config.redactUrls = false;
+                Assert.equal(fieldRedaction(url, config), url, "Disabling redaction at runtime preserves all query parameters");
+
+                config.redactUrls = true;
+                Assert.equal(fieldRedaction(url, config), expected, "Re-enabling redaction at runtime restores the defaults");
             }
         });
 
@@ -2289,9 +2554,12 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     redactQueryParams: ["auth_token"]
                 } as IConfiguration;
                 
-                const url = "https://example.com/path?sig=abc123&auth_token=12345&name=test";
+                const url = "https://example.com/path?sig=abc123&auth_token=12345&name=test"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expected = "https://example.com/path?sig=REDACTED&auth_token=REDACTED&name=test"
+                    + "&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://example.com/path?sig=REDACTED&auth_token=REDACTED&name=test",
+                Assert.equal(redactedLocation, expected,
                     "URL with both default and custom sensitive parameters should have all redacted");
             }
         });
@@ -2304,10 +2572,13 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                     redactQueryParams: ["authorize", "api_key"]
                 } as IConfiguration;
                 
-                const url = "https://username:password@example.com/path?auth_token=12345&authorize=secret";
+                const url = "https://username:password@example.com/path?auth_token=12345&authorize=secret"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
+                const expected = "https://REDACTED:REDACTED@example.com/path?auth_token=12345&authorize=REDACTED"
+                    + "&X-Amz-Signature=signature&X-Amz-Credential=credential&X-Amz-Security-Token=token";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://REDACTED:REDACTED@example.com/path?auth_token=12345&authorize=REDACTED",
-                    "URL with custom sensitive parameters should be redacted when query redaction is not disabled");
+                Assert.equal(redactedLocation, expected,
+                    "Replacement redacts custom parameters and credentials without using default sensitive parameters");
             }
         });
 
@@ -2481,14 +2752,15 @@ export class ApplicationInsightsCoreTests extends AITestClass {
             name: "FieldRedaction: should handle extremely long encoded credentials",
             test: () => {
                 let config = {} as IConfiguration;
-                let longUser = "user".repeat(100) + "%40domain"; // This exceeds 200 chars
-                let longPass = "pass".repeat(100) + "%21";       // This exceeds 200 chars
+                let longUser = "user".repeat(100) + "%40domain";
+                let longPass = "pass".repeat(100) + "%21";
                 const url = `https://${longUser}:${longPass}@example.com`;
                 const redactedLocation = fieldRedaction(url, config);
-                
-                // Since both username and password exceed 200 chars, they should NOT be redacted
-                Assert.equal(redactedLocation, url,
-                    "Extremely long encoded credentials should not be redacted due to length limits");
+
+                Assert.equal("https://REDACTED:REDACTED@example.com", redactedLocation,
+                    "Encoded credentials are redacted regardless of length");
+                Assert.equal("GET https://REDACTED:REDACTED@example.com", fieldRedaction("GET " + url, config),
+                    "Method-prefixed encoded credentials are redacted without decoding the URL");
             }
         });
 
@@ -2496,15 +2768,247 @@ export class ApplicationInsightsCoreTests extends AITestClass {
             name: "FieldRedaction: should handle extremely long usernames without infinite looping",
             test: () => {
                 let config = {} as IConfiguration;
-                let longUsername = "a".repeat(300); // Exceed reasonable limits
+                let longUsername = "a".repeat(300);
                 const url = `https://${longUsername}:password@example.com`;
                 const redactedLocation = fieldRedaction(url, config);
-                
-                // Should either redact or leave unchanged, but not hang
-                Assert.ok(redactedLocation.length > 0, "Should not cause infinite loop with long username");
-                
-                // Since username exceeds 200 chars, it should NOT be redacted
-                Assert.equal(redactedLocation, url, "Should leave very long usernames unchanged");
+
+                Assert.equal("https://REDACTED:REDACTED@example.com", redactedLocation,
+                    "Long usernames do not prevent credential redaction");
+                const noPassword = "https://" + longUsername + "@example.com";
+                Assert.equal(noPassword, fieldRedaction(noPassword, config), "Long usernames without passwords are preserved");
+                const noUsername = "https://:" + longUsername + "@example.com";
+                Assert.equal("https://REDACTED:REDACTED@example.com", fieldRedaction(noUsername, config),
+                    "Password-only values are redacted");
+                const emptyPassword = "https://" + longUsername + ":@example.com";
+                Assert.equal("https://REDACTED:REDACTED@example.com", fieldRedaction(emptyPassword, config),
+                    "Empty passwords do not expose users");
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: preserves usernames without passwords while redacting password-bearing user-info",
+            test: () => {
+                const suffix = "127.0.0.1:59368/api/useronly?sig=SECRET_QUERY&q=two+words#part@keep";
+                const credentials = [
+                    ["SECRET_TOKEN_AS_USER", "SECRET_TOKEN_AS_USER"],
+                    ["SECRET_USER:", "REDACTED:REDACTED"],
+                    [":SECRET_PASSWORD", "REDACTED:REDACTED"],
+                    [":", "REDACTED:REDACTED"],
+                    ["SECRET_USER:SECRET_PASSWORD:extra", "REDACTED:REDACTED"],
+                    ["SECRET_USER@alias:SECRET_PASSWORD@extra", "REDACTED:REDACTED"],
+                    ["SECRET_USER@alias", "SECRET_USER@alias"],
+                    ["SECRET_USER%40alias%3Avalue", "SECRET_USER%40alias%3Avalue"],
+                    ["SECRET_USER%2540alias:SECRET_PASSWORD%3A%40%2F%3F%23%5C", "REDACTED:REDACTED"],
+                    ["trusted.example", "trusted.example"],
+                    ["trusted.example:443@SECRET_TOKEN", "REDACTED:REDACTED"],
+                    ["SECRET_USER@@alias", "SECRET_USER@@alias"],
+                    ["SECRET_USER%0D%0A:SECRET_PASSWORD%00%09", "REDACTED:REDACTED"]
+                ];
+                for (let i = 0; i < credentials.length; i++) {
+                    const input = "http://" + credentials[i][0] + "@" + suffix;
+                    const expected = "http://" + credentials[i][1] + "@127.0.0.1:59368/api/useronly"
+                        + "?sig=REDACTED&q=two+words#part@keep";
+                    Assert.equal(expected, fieldRedaction(input, undefined), "Applies the credential policy for variant " + i);
+                    Assert.equal("GET " + expected, fieldRedaction("GET " + input, undefined), "Same variant with method " + i);
+                    Assert.equal(expected, fieldRedaction(expected, undefined), "User-info redaction is idempotent");
+                }
+
+                const config = {} as IConfiguration;
+                const input = "GET http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/useronly?sig=SECRET_QUERY&token=SECRET_CUSTOM";
+                const base = "GET http://SECRET_TOKEN_AS_USER@127.0.0.1:59368/api/useronly?";
+                Assert.equal(base + "sig=REDACTED&token=SECRET_CUSTOM", fieldRedaction(input, config), "Default mode");
+                config.redactUrls = false;
+                Assert.equal(input, fieldRedaction(input, config), "Boolean disable");
+                config.redactUrls = UrlRedactionOptions.false;
+                Assert.equal(input, fieldRedaction(input, config), "Enum disable");
+                config.redactUrls = UrlRedactionOptions.usernamePasswordOnly;
+                Assert.equal(base + "sig=SECRET_QUERY&token=SECRET_CUSTOM", fieldRedaction(input, config), "User-info only");
+                config.redactUrls = UrlRedactionOptions.queryParamsOnly;
+                Assert.equal(input.replace("sig=SECRET_QUERY", "sig=REDACTED"), fieldRedaction(input, config), "Query only");
+                config.redactUrls = UrlRedactionOptions.replaceDefault;
+                config.redactQueryParams = ["token"];
+                Assert.equal(base + "sig=SECRET_QUERY&token=REDACTED", fieldRedaction(input, config), "Custom replacement");
+                config.redactUrls = UrlRedactionOptions.appendToDefault;
+                Assert.equal(base + "sig=REDACTED&token=REDACTED", fieldRedaction(input, config), "Custom append");
+                config.redactUrls = true;
+                Assert.equal(base + "sig=REDACTED&token=SECRET_CUSTOM", fieldRedaction(input, config),
+                    "Boolean enable preserves the username");
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: leaves credential lookalikes and unsupported formats untouched",
+            test: () => {
+                const inputs = [
+                    "https://example.com/path/user@other",
+                    "https://example.com?next=user:password@other",
+                    "https://example.com#user:password@other",
+                    "https://example.com\\user:password@other",
+                    "https://example.com:8443/path@other",
+                    "https://[::1]:8443/path@other",
+                    "https://@example.com/path",
+                    "https://user:password@",
+                    "https://user:password@/path",
+                    "https://user:password@?visible=value",
+                    "https://user:password@#fragment",
+                    "https://user:password@\\other.example",
+                    "https://user@@/path",
+                    "https:///user:password@other.example/path",
+                    "https://example.com/path//user:password@other.example",
+                    "https://example.com?next=https://user:password@other.example/path",
+                    "https://example.com#https://user:password@other.example/path",
+                    "https://example.com%2Fuser%3Apassword%40other.example/path",
+                    "https%3A%2F%2Fuser:password@other.example/path",
+                    "https://example.com/path%3Fsig%3Dkeep%26user%3Apassword%40other.example",
+                    "https://example.com#fragment%3Fsig%3Dkeep%40other.example",
+                    "/relative/user:password@host",
+                    "data:text/plain,user:password@host",
+                    "mailto:user:password@host",
+                    "https:/user:password@host",
+                    "2https://user:password@host",
+                    "GET  https://user@host?sig=SECRET_QUERY",
+                    "GET https://user name@host?sig=SECRET_QUERY",
+                    "GET https://user@host/path with spaces?sig=SECRET_QUERY",
+                    "GET https://user@host?bad key=value&sig=SECRET_QUERY"
+                ];
+                for (let i = 0; i < inputs.length; i++) {
+                    Assert.equal(inputs[i], fieldRedaction(inputs[i], undefined), "Preserves format boundary " + i);
+                    Assert.equal("GET " + inputs[i], fieldRedaction("GET " + inputs[i], undefined),
+                        "A method prefix does not repair format boundary " + i);
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: protocol-relative credentials respect authority boundaries and redaction settings",
+            test: () => {
+                const cases = [
+                    ["//user:password@Example.COM:8443/api?sig=secret&q=two words#part@keep",
+                        "//REDACTED:REDACTED@Example.COM:8443/api?sig=REDACTED&q=two words#part@keep"],
+                    ["//SECRET_TOKEN@example.com/api", "//SECRET_TOKEN@example.com/api"],
+                    ["//user%3Aname@example.com:8443/api?next=user:password@other&sig=secret#part:keep",
+                        "//user%3Aname@example.com:8443/api?next=user:password@other&sig=REDACTED#part:keep"],
+                    ["//user%40alias:p%3Ass@example.com/api", "//REDACTED:REDACTED@example.com/api"],
+                    ["//trusted.example@user:password@[::1]:8443/api", "//REDACTED:REDACTED@[::1]:8443/api"],
+                    ["//" + "u".repeat(300) + ":" + "p".repeat(300) + "@example.com/api",
+                        "//REDACTED:REDACTED@example.com/api"]
+                ];
+                const prefixes = ["", "GET "];
+                for (let i = 0; i < cases.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const expected = prefixes[j] + cases[i][1];
+                        Assert.equal(expected, fieldRedaction(prefixes[j] + cases[i][0], undefined),
+                            "Redacts protocol-relative variant " + i + ", prefix " + j);
+                        Assert.equal(expected, fieldRedaction(expected, undefined), "Repeated redaction preserves the reference");
+                    }
+                }
+
+                const lookalikes = [
+                    "///user:password@host/api", "/relative/user:password@host", "//user:password@/api",
+                    "//user:password@", "//user:password@\\other.example", "//host/path/user:password@other.example",
+                    "//host?visible=user:password@other.example", "//host#user:password@other.example",
+                    "//host\\user:password@other.example", "//host%2Fuser%3Apassword%40other.example/path"
+                ];
+                for (let i = 0; i < lookalikes.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const input = prefixes[j] + lookalikes[i];
+                        Assert.equal(input, fieldRedaction(input, undefined), "Does not reinterpret protocol-relative lookalike " + i);
+                    }
+                }
+
+                const config = {} as IConfiguration;
+                const input = "GET //user:password@example.com/api?sig=secret&token=custom value";
+                const base = "GET //REDACTED:REDACTED@example.com/api?";
+                Assert.equal(base + "sig=REDACTED&token=custom value", fieldRedaction(input, config), "Defaults redact both fields");
+                config.redactUrls = false;
+                Assert.equal(input, fieldRedaction(input, config), "Boolean false disables redaction");
+                config.redactUrls = UrlRedactionOptions.false;
+                Assert.equal(input, fieldRedaction(input, config), "Enum false disables redaction");
+                config.redactUrls = UrlRedactionOptions.usernamePasswordOnly;
+                Assert.equal(base + "sig=secret&token=custom value", fieldRedaction(input, config), "Credential-only mode");
+                config.redactUrls = UrlRedactionOptions.queryParamsOnly;
+                Assert.equal(input.replace("sig=secret", "sig=REDACTED"), fieldRedaction(input, config), "Query-only mode");
+                config.redactQueryParams = ["token"];
+                config.redactUrls = UrlRedactionOptions.appendToDefault;
+                Assert.equal(base + "sig=REDACTED&token=REDACTED", fieldRedaction(input, config), "Append mode");
+                config.redactUrls = UrlRedactionOptions.replaceDefault;
+                Assert.equal(base + "sig=secret&token=REDACTED", fieldRedaction(input, config), "Replace mode");
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: malformed-input regression never repairs missing hosts when redacting query values",
+            test: () => {
+                const cases = [
+                    ["https://user:pass@/path?sig=secret&q=two words", "https://user:pass@/path?sig=REDACTED&q=two words"],
+                    ["https://user:pass@?sig=secret&q=two words", "https://user:pass@?sig=REDACTED&q=two words"],
+                    ["https://user@@/path?sig=secret&q=two words", "https://user@@/path?sig=REDACTED&q=two words"],
+                    ["//user:pass@/path?sig=secret&q=two words", "//user:pass@/path?sig=REDACTED&q=two words"],
+                    ["https://@/path?sig=secret&q=two words", "https://@/path?sig=REDACTED&q=two words"]
+                ];
+                const prefixes = ["", "GET "];
+                const credentialsOnly = { redactUrls: UrlRedactionOptions.usernamePasswordOnly } as IConfiguration;
+                // Query masking does not validate or repair the malformed authority, nor identify hostless text as credentials.
+                for (let i = 0; i < cases.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const input = prefixes[j] + cases[i][0];
+                        Assert.equal(prefixes[j] + cases[i][1], fieldRedaction(input, undefined),
+                            "Only the sensitive query value changes for missing-host variant " + i);
+                        Assert.equal(input, fieldRedaction(input, credentialsOnly), "A missing host is not inferred or repaired");
+                    }
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: authority-spoofing regression preserves the literal host and encoded delimiters",
+            test: () => {
+                const cases = [
+                    ["https://trusted.example:443@other.example:8443/path@keep?visible=user%40host#trusted.example",
+                        "https://REDACTED:REDACTED@other.example:8443/path@keep?visible=user%40host#trusted.example"],
+                    ["https://trusted.example@SECRET_USER:SECRET_PASSWORD@other.example/path",
+                        "https://REDACTED:REDACTED@other.example/path"],
+                    ["https://SECRET_USER@[2001:db8::1]:8443/a%2Fb?sig=SECRET_QUERY#part@keep",
+                        "https://SECRET_USER@[2001:db8::1]:8443/a%2Fb?sig=REDACTED#part@keep"],
+                    ["HtTpS://SECRET_USER:SECRET_PASSWORD@Example.COM.:0443/path%5Ckeep?next=%2F%2Fother.example",
+                        "HtTpS://REDACTED:REDACTED@Example.COM.:0443/path%5Ckeep?next=%2F%2Fother.example"],
+                    ["https://SECRET_USER@host%40other.example/path", "https://SECRET_USER@host%40other.example/path"],
+                    ["https://SECRET_USER@host%2Fother.example/path", "https://SECRET_USER@host%2Fother.example/path"],
+                    ["https://user%2540alias:pass%253Avalue@example.com?sig=SECRET%0D%0AHeader%3Avalue&q=%2500",
+                        "https://REDACTED:REDACTED@example.com?sig=REDACTED&q=%2500"]
+                ];
+                const prefixes = ["", "GET "];
+                // Redaction is not host validation: even malformed host text must not be decoded or normalized here.
+                for (let i = 0; i < cases.length; i++) {
+                    for (let j = 0; j < prefixes.length; j++) {
+                        const expected = prefixes[j] + cases[i][1];
+                        Assert.equal(expected, fieldRedaction(prefixes[j] + cases[i][0], undefined),
+                            "Redact only user-info and sensitive values, variant " + i + ", prefix " + j);
+                        Assert.equal(expected, fieldRedaction(expected, undefined), "Repeated redaction preserves URL boundaries");
+                    }
+                }
+            }
+        });
+
+        this.testCase({
+            name: "FieldRedaction: malformed-input regression for long authorities with missing separators or hosts",
+            test: () => {
+                const longValue = "value".repeat(4096);
+                const inputs = [
+                    "https://" + longValue,
+                    "https://user:" + longValue,
+                    "https://" + longValue + "@",
+                    "https://user:" + longValue + "@/path",
+                    "https://" + longValue + "#user:password@other.example",
+                    "https://example.com/" + longValue + ":password@other.example",
+                    "https://example.com?visible=" + longValue + ":password@other.example",
+                    "https://example.com\\" + longValue + ":password@other.example"
+                ];
+                for (let i = 0; i < inputs.length; i++) {
+                    Assert.equal(inputs[i], fieldRedaction(inputs[i], undefined), "Preserves long non-match " + i);
+                    Assert.equal("GET " + inputs[i], fieldRedaction("GET " + inputs[i], undefined),
+                        "Preserves long method-prefixed non-match " + i);
+                }
             }
         });
 
@@ -2512,15 +3016,25 @@ export class ApplicationInsightsCoreTests extends AITestClass {
             name: "FieldRedaction: should handle extremely long passwords without infinite looping",
             test: () => {
                 let config = {} as IConfiguration;
-                let longPassword = "p".repeat(300); // Exceed reasonable limits
-                const url = `https://user:${longPassword}@example.com`;
+                let longPassword = "SECRET_LONG_" + "p".repeat(300);
+                const url = `http://alice:${longPassword}@127.0.0.1:59368/api/longpw`;
                 const redactedLocation = fieldRedaction(url, config);
-                
-                // Should either redact or leave unchanged, but not hang
-                Assert.ok(redactedLocation.length > 0, "Should not cause infinite loop with long password");
-                
-                // Since password exceeds 200 chars, it should NOT be redacted
-                Assert.equal(redactedLocation, url, "Should leave very long passwords unchanged");
+
+                Assert.equal("http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw", redactedLocation,
+                    "Long passwords do not prevent credential redaction");
+                const input = "GET " + url;
+                const expected = "GET http://REDACTED:REDACTED@127.0.0.1:59368/api/longpw";
+                Assert.equal(expected, fieldRedaction(input, config), "The reported method-prefixed URL is redacted");
+                config.redactUrls = false;
+                Assert.equal(input, fieldRedaction(input, config), "Boolean false still disables long credential redaction");
+                config.redactUrls = UrlRedactionOptions.false;
+                Assert.equal(input, fieldRedaction(input, config), "Enum false still disables long credential redaction");
+                config.redactUrls = UrlRedactionOptions.usernamePasswordOnly;
+                Assert.equal(expected, fieldRedaction(input, config), "Credentials-only mode redacts long credentials");
+                config.redactUrls = UrlRedactionOptions.queryParamsOnly;
+                Assert.equal(input, fieldRedaction(input, config), "Query-only mode still leaves credentials unchanged");
+                config.redactUrls = true;
+                Assert.equal(expected, fieldRedaction(input, config), "Re-enabling redaction redacts long credentials");
             }
         });
 
@@ -2585,13 +3099,15 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 let config = {} as IConfiguration;
                 const url = "https://user.*+?:pass[]{|}@example.com";
                 const redactedLocation = fieldRedaction(url, config);
-                Assert.equal(redactedLocation, "https://REDACTED:REDACTED@example.com",
-                    "Regex metacharacters in credentials should be redacted");
+                Assert.equal(url, redactedLocation, "A query delimiter ends the authority, not part of the username");
+                Assert.equal("https://REDACTED:REDACTED@example.com",
+                    fieldRedaction("https://user.*+%3F:pass[]{|}@example.com", config),
+                    "Regex metacharacters and encoded delimiters in credentials are redacted");
             }
         });
 
         this.testCase({
-            name: "FieldRedaction: should handle credentials at exactly 200 character limit",
+            name: "FieldRedaction: should redact 200-character credentials",
             test: () => {
                 let config = {} as IConfiguration;
                 let username200 = "u".repeat(200);
@@ -2599,22 +3115,40 @@ export class ApplicationInsightsCoreTests extends AITestClass {
                 const url = `https://${username200}:${password200}@example.com`;
                 const redactedLocation = fieldRedaction(url, config);
                 Assert.equal(redactedLocation, "https://REDACTED:REDACTED@example.com",
-                    "Credentials at exactly 200 character limit should be redacted");
+                    "Credentials at the former limit are still redacted");
             }
         });
 
         this.testCase({
-            name: "FieldRedaction: should handle credentials just over 200 character limit",
+            name: "FieldRedaction: should redact credentials below and above the former length limit",
             test: () => {
-                let config = {} as IConfiguration;
-                let username201 = "u".repeat(201);
-                let password201 = "p".repeat(201);
-                const url = `https://${username201}:${password201}@example.com`;
-                const redactedLocation = fieldRedaction(url, config);
-                
-                // With {0,200} limit, this should NOT match and remain unchanged
-                Assert.equal(redactedLocation, url,
-                    "Credentials over 200 character limit should not be matched");
+                const lengths = [199, 200, 201, 2048, 65536];
+                const prefixes = ["", "GET "];
+                const suffix = "@Example.Com:8443/a%20b?sig=secret&q=two+words%20more#part";
+                const expected = "https://REDACTED:REDACTED@Example.Com:8443/a%20b?sig=REDACTED&q=two+words%20more#part";
+                for (let i = 0; i < lengths.length; i++) {
+                    const username = "u".repeat(lengths[i]);
+                    const password = "p".repeat(lengths[i]);
+                    const credentials = [username + ":pass", "user:" + password, username + ":" + password];
+                    for (let j = 0; j < credentials.length; j++) {
+                        for (let k = 0; k < prefixes.length; k++) {
+                            Assert.equal(prefixes[k] + expected,
+                                fieldRedaction(prefixes[k] + "https://" + credentials[j] + suffix, undefined),
+                                "Redacts long credentials and preserves URL formatting: length " + lengths[i] + ", variant " + j);
+                        }
+                    }
+                    const components = ["/", "?q=", "#", "\\"];
+                    for (let j = 0; j < components.length; j++) {
+                        for (let k = 0; k < prefixes.length; k++) {
+                            const input = prefixes[k] + "https://example.com" + components[j] + username + ":value@other";
+                            Assert.equal(input, fieldRedaction(input, undefined),
+                                "Do not treat a path, query or fragment as long credentials");
+                            const passwordDelimiter = prefixes[k] + "https://user:" + password + components[j] + "value@other";
+                            Assert.equal(passwordDelimiter, fieldRedaction(passwordDelimiter, undefined),
+                                "Do not cross authority delimiters when matching a long password");
+                        }
+                    }
+                }
             }
         });
 

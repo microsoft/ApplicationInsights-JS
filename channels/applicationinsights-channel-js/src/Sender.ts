@@ -92,7 +92,8 @@ function _chkSampling(value: number) {
     return !isNaN(value) && value > 0 && value <= 100;
 }
 
-type EnvelopeCreator = (logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any) => IEnvelope;
+type EnvelopeCreator = (
+    logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration) => IEnvelope;
 
 const EnvelopeTypeCreator: { [key:string] : EnvelopeCreator } = {
     [EventDataType]:                    EventEnvelopeCreator,
@@ -109,7 +110,8 @@ export type SenderFunction = (payload: string[] | IInternalStorageItem[], isAsyn
 
 export class Sender extends BaseTelemetryPlugin implements IChannelControls {
 
-    public static constructEnvelope(orig: ITelemetryItem, iKey: string, logger: IDiagnosticLogger, convertUndefined?: any): IEnvelope {
+    public static constructEnvelope(
+        orig: ITelemetryItem, iKey: string, logger: IDiagnosticLogger, convertUndefined?: any, config?: IConfiguration): IEnvelope {
         let envelope: ITelemetryItem;
         if (iKey !== orig.iKey && !isNullOrUndefined(iKey)) {
             envelope = {
@@ -122,7 +124,7 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
     
         let creator: EnvelopeCreator = EnvelopeTypeCreator[envelope.baseType] || EventEnvelopeCreator;
     
-        return creator(logger, envelope, convertUndefined);
+        return creator(logger, envelope, convertUndefined, config);
     }
     
     public readonly priority: number = 1001;
@@ -966,7 +968,8 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
                 // construct an envelope that Application Insights endpoint can understand
                 // if ikey of telemetry is provided and not empty, envelope will use this iKey instead of senderConfig iKey
                 let defaultEnvelopeIkey = telemetryItem.iKey || _instrumentationKey;
-                let aiEnvelope = Sender.constructEnvelope(telemetryItem, defaultEnvelopeIkey, diagLogger, _convertUndefined);
+                let aiEnvelope = Sender.constructEnvelope(telemetryItem, defaultEnvelopeIkey, diagLogger,
+                    _convertUndefined, _self.core && _self.core.config);
                 if (!aiEnvelope) {
                     _throwInternal(diagLogger, eLoggingSeverity.CRITICAL, _eInternalMessageId.CreateEnvelopeError, "Unable to create an AppInsights envelope");
                     return;
