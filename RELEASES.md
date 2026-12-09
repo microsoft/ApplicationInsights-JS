@@ -16,9 +16,19 @@
   Beta CDN publishing, activation, and listing options are removed, while existing CDN artifacts and production URLs remain unchanged.
   Dev/nightly folders, alpha test-storage isolation, npm prerelease tags, and version-generation tooling are unchanged.
   The SDK CDN monitor now checks `next`.
+- Web CDN config `1.0.7` configures the internal SDK Stats collector. The Stats service controls whether it sends, and
+  customers can opt out with `featureOptIn.sdkStats.mode` set to `FeatureOptInMode.disable`.
 
 ### Bug Fixes
 
+- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. The `ai.location.country` tag name is unchanged.
+- URL redaction now handles HTTP method-prefixed dependency names and literal spaces in query parameter values while preserving
+  URL formatting and rejecting ambiguous whitespace outside those values. Long username/password credentials are also redacted.
+  Fetch URL inputs retain endpoint exclusions, and dependency/page-view serialization respects the configured redaction mode.
+- When 1DS event serialization fails, the post channel logs only the exception type (or `Unknown`), so exception messages cannot expose event data.
+- Telemetry field truncation no longer splits UTF-16 surrogate pairs, including custom keys shortened to add a uniqueness suffix.
+  Property and measurement keys retain unique names even when an unchanged key follows a truncated key, without renaming inherited
+  property names or repeating suffixes after 999 collisions.
 - The 1DS post channel no longer drops events when it encounters frozen event data. It leaves the original data unchanged and preserves custom `toJSON` methods on nested values.
 - OS enrichment now copies customer OS context before adding detected fields, so disabling collection does not retain detected values
   in later events. The full SDK drains OS-queued telemetry before exit channel flushes, independent of page-exit listener order.
@@ -1915,9 +1925,9 @@ appInsights.trackException({ error: new Error() });
 appInsights.trackException({ exception: new Error() });
 ```
 
-### Correlation Header Domain Whitelisting #869
+### Correlation Header Domain Allow List #869
 
-Second, the ability to only send correlation headers to specific, whitelisted domains is now available as a configuration option , `correlationHeaderDomains`. It accepts an `array` of domain `strings`. Wildcards ("*") are okay. By populating this array, all other domains which your application makes requests to will **not** have correlation headers included. This setting makes it easy to avoid OPTIONS requests to services outside of your control.
+Second, the ability to only send correlation headers to specific, allowed domains is now available as a configuration option , `correlationHeaderDomains`. It accepts an `array` of domain `strings`. Wildcards ("*") are okay. By populating this array, all other domains which your application makes requests to will **not** have correlation headers included. This setting makes it easy to avoid OPTIONS requests to services outside of your control.
 
 You can use the inclusion list and the exclusion list in conjunction with each other to add correlation headers to a particular domain, `example.com`, and at the same time exclude headers from a prefixed version of it, `no-headers.example.com`.
 
@@ -1941,7 +1951,7 @@ appInsights.addTelemetryInitializer(telemetryInitializer);
 ```
 
 ### Changelog
-#869 - config: add ability to whitelist specific domains for adding correlation headers
+#869 - config: add ability to allow specific domains for adding correlation headers
 #893 - docs: fix sample configuration settings
 #899 - common: replace Array.some with Array.forEach to simplify polyfill story, add tests
 #902 - snippet: add missing methods to lazy loaders

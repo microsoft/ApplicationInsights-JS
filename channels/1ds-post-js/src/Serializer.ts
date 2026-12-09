@@ -8,8 +8,8 @@
 import dynamicProto from "@microsoft/dynamicproto-js";
 import {
     EventSendType, FieldValueSanitizerFunc, FieldValueSanitizerType, IDiagnosticLogger, IEventProperty, IPerfManagerProvider, IValueSanitizer,
-    SendRequestReason, _eInternalMessageId, _throwInternal, arrIndexOf, doPerf, dumpObj, eLoggingSeverity, getCommonSchemaMetaData, getTenantId,
-    isArray, isValueAssigned, objForEachKey, sanitizeProperty, strStartsWith
+    SendRequestReason, _eInternalMessageId, _throwInternal, arrIndexOf, doPerf, eLoggingSeverity, getCommonSchemaMetaData, getExceptionName,
+    getTenantId, isArray, isValueAssigned, objForEachKey, sanitizeProperty, strStartsWith
 } from "@microsoft/applicationinsights-core-js";
 import { IChannelConfiguration, IPostTransmissionTelemetryItem, IRequestSizeLimit } from "./DataModels";
 import { EventBatch } from "./EventBatch";
@@ -355,9 +355,15 @@ export class Serializer {
                     }, () => ({ item: eventData }));
                 } catch (e) {
                     if (logger) {
+                        // Custom error names can contain event data or throw when read.
+                        let name = safe(getExceptionName, [e]).v;
+                        let knownNames = [
+                            "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "EvalError", "URIError", "AggregateError"
+                        ];
+                        let exceptionType = arrIndexOf(knownNames, name) === -1 ? "Unknown" : name;
                         // Debug loggers can throw. The failed event must not interrupt the rest of the batch.
                         safe(() => _throwInternal(logger, eLoggingSeverity.WARNING, _eInternalMessageId.CannotSerializeObject,
-                            "Failed to serialize event: " + dumpObj(e)));
+                            "Failed to serialize 1DS event. The event was dropped.", { exceptionType }));
                     }
                     return null;
                 }

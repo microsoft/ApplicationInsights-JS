@@ -107,17 +107,23 @@ export interface IContextTagKeys {
     readonly locationIp: string;
 
     /**
-     * The country of the client device. If any of Country, Province, or City is specified, those values will be preferred over geolocation of the IP address field. Information in the location context fields is always about the end user. When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
+     * The country/region of the client device. If any of country/region, province, or city is specified, those values will be preferred
+     * over geolocation of the IP address field. Information in the location context fields is always about the end user.
+     * When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
      */
     readonly locationCountry: string;
 
     /**
-     * The province/state of the client device. If any of Country, Province, or City is specified, those values will be preferred over geolocation of the IP address field. Information in the location context fields is always about the end user. When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
+     * The province/state of the client device. If any of country/region, province, or city is specified, those values will be preferred
+     * over geolocation of the IP address field. Information in the location context fields is always about the end user.
+     * When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
      */
     readonly locationProvince: string;
 
     /**
-     * The city of the client device. If any of Country, Province, or City is specified, those values will be preferred over geolocation of the IP address field. Information in the location context fields is always about the end user. When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
+     * The city of the client device. If any of country/region, province, or city is specified, those values will be preferred
+     * over geolocation of the IP address field. Information in the location context fields is always about the end user.
+     * When telemetry is sent from a service, the location context is about the user that initiated the operation in the service.
      */
     readonly locationCity: string;
 

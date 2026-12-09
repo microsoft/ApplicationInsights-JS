@@ -3,8 +3,10 @@
 
 import type { IAjaxRecordInternal } from "./ajax";
 import {
-    Extensions, IDependencyTelemetry, IDiagnosticLogger, IDistributedTraceContext, arrForEach, dataSanitizeUrl, dateTimeUtilsDuration,
-    isNullOrUndefined, isNumber, isString, msToTimeSpan, normalizeJsName, objForEachKey, objKeys, urlGetAbsoluteUrl, urlGetCompleteUrl
+    Extensions, IConfiguration, IDependencyTelemetry, IDiagnosticLogger, IDistributedTraceContext, arrForEach, dataSanitizeUrl,
+    dateTimeUtilsDuration, fieldRedaction, isNullOrUndefined, isNumber, isString, msToTimeSpan, normalizeJsName, objForEachKey, objKeys,
+    urlGetAbsoluteUrl,
+    urlGetCompleteUrl
 } from "@microsoft/applicationinsights-core-js";
 import { mathRound } from "@nevware21/ts-utils";
 import { STR_DURATION, STR_PROPERTIES } from "./InternalConstants";
@@ -204,9 +206,11 @@ export function createXHRMonitoringState(): IXHRMonitoringState {
  * Factory function to create an ajax record that implements IAjaxRecordInternal
  * @param traceCtx - The distributed trace context for the ajax request
  * @param logger - The diagnostic logger instance
+ * @param config - The active URL redaction configuration
  * @returns An object implementing IAjaxRecordInternal interface
  */
-export function createAjaxRecord(traceCtx: IDistributedTraceContext, logger: IDiagnosticLogger): IAjaxRecordInternal {
+export function createAjaxRecord(
+    traceCtx: IDistributedTraceContext, logger: IDiagnosticLogger, config?: IConfiguration): IAjaxRecordInternal {
     let _logger: IDiagnosticLogger = logger;
 
     // Create the ajax record object implementing IAjaxRecordInternal
@@ -240,7 +244,8 @@ export function createAjaxRecord(traceCtx: IDistributedTraceContext, logger: IDi
         },
 
         getPathName: function(): string {
-            return ajaxRecord.requestUrl ? dataSanitizeUrl(_logger, urlGetCompleteUrl(ajaxRecord.method, ajaxRecord.requestUrl)) : null;
+            return ajaxRecord.requestUrl
+                ? dataSanitizeUrl(_logger, urlGetCompleteUrl(ajaxRecord.method, ajaxRecord.requestUrl), config) : null;
         },
 
         CreateTrackItem: function(ajaxType: string, enableRequestHeaderTracking: boolean, getResponse: () => IAjaxRecordResponse): IDependencyTelemetry {
@@ -256,7 +261,7 @@ export function createAjaxRecord(traceCtx: IDistributedTraceContext, logger: IDi
                 // the traceId and spanId are always the same for the ajaxRecord and the dependency
                 // This is important for the distributed tracing to work correctly
                 id: "|" + traceCtx.traceId + "." + traceCtx.spanId,
-                target: ajaxRecord.getAbsoluteUrl(),
+                target: fieldRedaction(ajaxRecord.getAbsoluteUrl(), config),
                 name: ajaxRecord.getPathName(),
                 type: ajaxType,
                 startTime: null,
