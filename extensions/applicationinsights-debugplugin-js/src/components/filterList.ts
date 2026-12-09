@@ -2,17 +2,20 @@
 // Licensed under the MIT License.
 
 import { arrIndexOf } from "@microsoft/applicationinsights-core-js";
+import { IDebugPluginStrings, defaultDebugPluginStrings } from "../localization/Strings";
 
 export class FilterList {
 
     private el: HTMLElement;
     private filterList: string[];
     private children: HTMLElement[] = [];
+    private inputEl: HTMLElement;
 
     constructor(
         parent: HTMLElement,
         trackers: string[],
-        toggleCb: () => void
+        toggleCb: () => void,
+        strings: IDebugPluginStrings = defaultDebugPluginStrings
     ) {
         const _self = this;
         let active = false;
@@ -24,8 +27,9 @@ export class FilterList {
         _self.el.className = "filterlist";
 
         const inputEl = document.createElement("div");
+        _self.inputEl = inputEl;
         inputEl.className = "filterlist-input";
-        inputEl.innerText = "filter nodes...";
+        inputEl.innerText = strings.filterNodes;
         _self.el.appendChild(inputEl);
 
         const dropdownMenuEl = document.createElement("div");
@@ -50,7 +54,7 @@ export class FilterList {
 
             const label = document.createElement("span");
             label.className = "label";
-            label.innerText = t;
+            label.innerText = t === "other" ? strings.other : t;
 
             chEl.appendChild(checkbox);
             chEl.appendChild(label);
@@ -120,6 +124,15 @@ export class FilterList {
         }
 
         parent.appendChild(_self.el);
+    }
+
+    public setStrings(strings: IDebugPluginStrings) {
+        this.inputEl.innerText = strings.filterNodes;
+        for (const child of this.children) {
+            if (child.getAttribute("filter-type") === "other") {
+                (child.childNodes[1] as HTMLElement).innerText = strings.other;
+            }
+        }
     }
 
     getCurrentFilter = () => {

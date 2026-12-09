@@ -6,6 +6,8 @@
 
 ### Significant Changes
 
+- The debug plugin now supports localization through `extensionConfig.DebugPlugin.strings`, including runtime updates.
+  UI messages use a shared English resource table and named placeholders; omitted overrides retain the English defaults.
 - The full web SDK now bundles optional OS detection. Opt in with `extensionConfig.OsPlugin.enabled: true`; no separate package or
   manual registration is required. Collection remains off by default, existing manually registered instances retain their behavior,
   and the lightweight SDK is unchanged. Explicitly setting `enabled: false` stops OS collection and ignores pending lookup results.

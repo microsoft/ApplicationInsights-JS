@@ -6,6 +6,7 @@ import {
 } from "@microsoft/applicationinsights-core-js";
 import { strShimPrototype } from "@microsoft/applicationinsights-shims";
 import { objHasOwnProperty } from "@nevware21/ts-utils";
+import { IDebugPluginStrings, defaultDebugPluginStrings, formatDebugPluginMessage } from "../localization/Strings";
 
 const strConstructor = "constructor";
 const strGetOwnPropertyNames = "getOwnPropertyNames";
@@ -34,7 +35,7 @@ export function toggleClassName(el: HTMLElement, className: string) {
     }
 }
 
-export function traverseAndReplace(target: Object, maxDepth: number, currentDepth: number, thingsReferenced: any[], excludedKeys: string[], includeFunctions: boolean): Object {
+export function traverseAndReplace(target: Object, maxDepth: number, currentDepth: number, thingsReferenced: any[], excludedKeys: string[], includeFunctions: boolean, strings: IDebugPluginStrings = defaultDebugPluginStrings): Object {
     const out = {};
 
     if (!thingsReferenced) {
@@ -48,13 +49,13 @@ export function traverseAndReplace(target: Object, maxDepth: number, currentDept
             }
 
             if (targetValue !== null && arrIndexOf(thingsReferenced, targetValue) !== -1) {
-                out[key] = `<circular (${key} - "${getTargetName(targetValue)}")>`;
+                out[key] = formatDebugPluginMessage(strings.circularValue, { key, name: getTargetName(targetValue) });
             } else if (targetValue !== null && isObject(targetValue)) {
                 if (currentDepth >= maxDepth) {
-                    out[key] = "<max allowed depth reached>";
+                    out[key] = strings.maxDepth;
                 } else {
                     thingsReferenced.push(target);
-                    out[key] = traverseAndReplace(targetValue, maxDepth, currentDepth + 1, thingsReferenced, excludedKeys, includeFunctions);
+                    out[key] = traverseAndReplace(targetValue, maxDepth, currentDepth + 1, thingsReferenced, excludedKeys, includeFunctions, strings);
                     thingsReferenced.pop();
                 }
             } else {
@@ -95,7 +96,7 @@ function _setInnerText(elm: HTMLElement, theText: string, textFilter: string): b
             "<span class=\"matched-text-filter\">" +
             _sanitizeText(theText.substring(matchPos, matchPos + matchLen)) +
             "</span>" +
-            theText.substring(matchPos + matchLen);
+            _sanitizeText(theText.substring(matchPos + matchLen));
 
         elm.innerHTML = innerHtml;
         return true;
@@ -123,7 +124,7 @@ export function copySelectedTree() {
     textArea.parentElement.removeChild(textArea);
 }
 
-export function focusHandler(evt: Event, target: Object, level: number, excludeKeys: string[], includeFunctions: boolean) {
+export function focusHandler(evt: Event, target: Object, level: number, excludeKeys: string[], includeFunctions: boolean, strings: IDebugPluginStrings = defaultDebugPluginStrings) {
     if (lastSelectedElement) {
         toggleClassName(lastSelectedElement, " last-selected-element");
     }
@@ -135,7 +136,7 @@ export function focusHandler(evt: Event, target: Object, level: number, excludeK
         lastSelectedElement = lastSelectedElement.parentElement;
     }
     lastSelectedElement.className += " last-selected-element";
-    selectedObject = traverseAndReplace(target, MAX_DEPTH, level, null, excludeKeys, includeFunctions);
+    selectedObject = traverseAndReplace(target, MAX_DEPTH, level, null, excludeKeys, includeFunctions, strings);
 }
 
 function _navHandler(evt: KeyboardEvent, openHandler?: (evt: Event, forceState?: boolean) => void, currentState?: boolean) {
@@ -263,7 +264,7 @@ export function getTargetKeys(target: any, excludedKeys: string[], includeFuncti
     return theKeys;
 }
 
-export function formatLogElements(target: Object, tmLabel: string, key: string, level: number, textFilter: string, excludeKeys: string[], thingsReferenced?: any[], includeFunctions?:boolean): any {
+export function formatLogElements(target: Object, tmLabel: string, key: string, level: number, textFilter: string, excludeKeys: string[], thingsReferenced?: any[], includeFunctions?:boolean, strings: IDebugPluginStrings = defaultDebugPluginStrings): any {
     let openState = false;
     if (!level) {
         level = 0;
@@ -319,22 +320,22 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
         if (key === "<maxdepth>") {
             const builder = document.createElement("div");
             builder.className = "empty";
-            builder.innerText = "<max allowed depth reached>";
+            builder.innerText = strings.maxDepth;
             children.push(builder);
             break;
         } else if (key === "<empty>") {
             const builder = document.createElement("div");
             builder.className = "empty";
-            builder.innerText = "<empty>";
+            builder.innerText = strings.empty;
             children.push(builder);
         } else if (targetValue !== null && arrIndexOf(thingsReferenced, targetValue) !== -1) {
             const builder = document.createElement("div");
             builder.className = "empty";
-            builder.innerText = `<circular (${key}) - "${getTargetName(targetValue)}">`;
+            builder.innerText = formatDebugPluginMessage(strings.circularNode, { key, name: getTargetName(targetValue) });
             children.push(builder);
         } else if (targetValue !== null && (isObject(targetValue) || isError(targetValue))) {
             thingsReferenced.push(target);
-            let formatted = formatLogElements(targetValue, null, key, level + 1, textFilter, excludeKeys, thingsReferenced, includeFunctions);
+            let formatted = formatLogElements(targetValue, null, key, level + 1, textFilter, excludeKeys, thingsReferenced, includeFunctions, strings);
             thingsReferenced.pop();
             if (formatted.matched) {
                 childOpened = true;
@@ -358,13 +359,13 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
                 _navHandler(evt);
             }
             builder.onfocus = (evt: Event) => {
-                focusHandler(evt, target, level, excludeKeys, includeFunctions);
+                focusHandler(evt, target, level, excludeKeys, includeFunctions, strings);
             }
 
             const outerSpan = document.createElement("span");
             const keySpan = document.createElement("span");
             keySpan.className = "key";
-            if (_setInnerText(keySpan, `${key}: `, textFilter)) {
+            if (_setInnerText(keySpan, formatDebugPluginMessage(strings.property, { key }), textFilter)) {
                 childOpened = true;
             }
 
@@ -392,15 +393,15 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
     let innerText = "";
     let currentLine = document.createElement("span");
     if (isObj || children.length) {
-        innerText = `${key ? key : "obj"}: `;
+        const nodeValues = {
+            key: key || strings.object,
+            count: getTargetKeys(target, excludeKeys, includeFunctions).length,
+            name: isArray(target) ? "" : getTargetName(target)
+        };
         if (isArray(target)) {
-            innerText += `[${getTargetKeys(target, excludeKeys, includeFunctions).length}]`;
+            innerText = formatDebugPluginMessage(strings.arrayNode, nodeValues);
         } else {
-            let targetName = getTargetName(target);
-            if (targetName) {
-                innerText += ` <"${targetName}"> `
-            }
-            innerText += `{${getTargetKeys(target, excludeKeys, includeFunctions).length}}`;
+            innerText = formatDebugPluginMessage(nodeValues.name ? strings.namedObjectNode : strings.objectNode, nodeValues);
         }
 
         matched = _setInnerText(currentLine, innerText, textFilter);
@@ -418,7 +419,7 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
 
         currentLine.className = "obj-key expandable closed"
     } else {
-        innerText = `${key ? key : "obj"}: ${target.toString()}`;
+        innerText = formatDebugPluginMessage(strings.valueNode, { key: key || strings.object, value: target.toString() });
         matched = _setInnerText(currentLine, innerText, textFilter);
 
         currentLine.className = "obj-key";
@@ -438,7 +439,7 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
         const openHandler = (evt: Event, forceState?: boolean) => {
             evt.stopPropagation();
             if (getIEVersion()) {
-                focusHandler(evt, target, level, excludeKeys, includeFunctions);
+                focusHandler(evt, target, level, excludeKeys, includeFunctions, strings);
             }
             if (forceState !== undefined && openState === forceState) {
                 return;
@@ -462,7 +463,7 @@ export function formatLogElements(target: Object, tmLabel: string, key: string, 
             openHandler(evt);
         }
         rootDiv.onfocus = (evt: Event) => {
-            focusHandler(evt, target, level, excludeKeys, includeFunctions);
+            focusHandler(evt, target, level, excludeKeys, includeFunctions, strings);
         }
     }
 

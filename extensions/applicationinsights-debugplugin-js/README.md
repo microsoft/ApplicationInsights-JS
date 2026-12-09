@@ -134,6 +134,42 @@ thanks to this new layer of transparency.
 
 ## Getting Started
 
+### Localizing the debug UI
+
+All plugin-owned UI messages are in `src/localization/Strings.ts`. English is the
+default; translations are not bundled. Supply any subset through
+`extensionConfig.DebugPlugin.strings`:
+
+```typescript
+import { defaultDebugPluginStrings, IDebugPluginStrings } from "@microsoft/applicationinsights-debugplugin-js";
+
+const strings: Partial<IDebugPluginStrings> = {
+    dashboard: "Tableau de bord",
+    showDashboard: "Afficher le tableau de bord",
+    filterText: "Rechercher",
+    circularNode: "<reference circulaire ({key}) - \"{name}\">"
+};
+
+// Include this in the SDK configuration alongside the DebugPlugin extension.
+const extensionConfig = {
+    DebugPlugin: { strings }
+};
+```
+
+`defaultDebugPluginStrings` is the complete English resource table and
+`IDebugPluginStrings` describes its keys. Missing or non-string values fall back
+to English; an empty string is allowed. Message templates use named placeholders
+such as `{key}`, `{name}`, `{count}`, `{seconds}`, `{time}` and `{value}`.
+Preserve placeholder names, but reorder them as needed; values are substituted
+as text, not HTML. Translate complete templates rather than assembling sentences.
+JavaScript syntax, SDK/API identifiers, telemetry property names and customer
+telemetry values are not translated.
+
+After initialization, changing
+`appInsights.core.config.extensionConfig.DebugPlugin.strings` (or its individual
+properties) updates the controls and cached tree messages on the SDK's next
+dynamic-configuration notification. Overrides are isolated to each plugin instance.
+
 run the following console command to install appInsights and the debug plugin:
 
 ```zsh

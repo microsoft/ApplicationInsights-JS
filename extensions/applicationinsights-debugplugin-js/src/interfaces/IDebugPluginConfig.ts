@@ -2,8 +2,15 @@
 // Licensed under the MIT License.
 
 import { IConfiguration } from "@microsoft/applicationinsights-core-js";
+import { IDebugPluginStrings } from "../localization/Strings";
 
 export interface IDebugPluginConfig extends IConfiguration{
+
+  /**
+   * Optional localized messages. Omitted or non-string entries use the English defaults.
+   * Supports runtime updates through extensionConfig.DebugPlugin.strings.
+   */
+  strings?: Partial<IDebugPluginStrings>;
   
   trackers?: string[];
 
