@@ -30,8 +30,15 @@
         "npm-pack": "npm pack",
         "api-docs": "typedoc"
     },
+    "//": [
+        "TODO: Upgrade @opentelemetry/api and @opentelemetry/api-logs here once",
+        "@microsoft/opentelemetry-browser 1.0.0 is released and available."
+    ],
     "devDependencies": {
         "@microsoft/ai-test-framework": "0.0.1",
+        "@microsoft/opentelemetry-browser": "0.1.0-beta.2",
+        "@opentelemetry/api": "1.9.1",
+        "@opentelemetry/api-logs": "0.222.0",
         "@microsoft/applicationinsights-offlinechannel-js": "0.4.6",
         "@microsoft/applicationinsights-rollup-plugin-uglify3-js": "1.0.0",
         "@microsoft/applicationinsights-rollup-es5": "1.0.2",

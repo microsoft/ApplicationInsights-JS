@@ -1,0 +1,581 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+import { AITestClass, Assert } from "@microsoft/ai-test-framework";
+import * as browser from "@microsoft/opentelemetry-browser";
+import { createAsyncAllPromise, createAsyncPromise, createAsyncResolvedPromise, doAwait, IPromise } from "@nevware21/ts-async";
+import { arrForEach, objKeys } from "@nevware21/ts-utils";
+import { context, propagation, ROOT_CONTEXT, trace, TraceFlags } from "@opentelemetry/api";
+import * as pako from "pako";
+import { ApplicationInsights } from "../../../src/shim/ApplicationInsights";
+import { translateConfig } from "../../../src/shim/configuration";
+import { eventRecord, exceptionRecord, traceRecord } from "../../../src/shim/logRecords";
+
+const CONNECTION = "InstrumentationKey=00000000-0000-4000-8000-000000000001;IngestionEndpoint=https://shim.invalid";
+
+/** Tests live with AISKU, which owns the legacy facade, rather than in the distro. */
+export class ApplicationInsightsShimTests extends AITestClass {
+    private _clients: ApplicationInsights[] = [];
+    private _requests: any[] = [];
+
+    constructor() {
+        super("ApplicationInsightsShimTests");
+    }
+
+    public testInitialize() {
+        this._clients = [];
+        this._requests = [];
+        this.useFakeServer = false;
+        this._requests = this.hookFetch((resolve) => {
+            resolve(new Response("{}", { status: 200 }));
+        });
+        this.sandbox.stub(console, "warn");
+    }
+
+    public testFinishedCleanup() {
+        // Also runs when an assertion fails: prevent a client from retaining observers or queues.
+        arrForEach(this._clients, (client) => {
+            client.unload();
+        });
+        context.disable();
+        propagation.disable();
+        trace.disable();
+    }
+
+    private _client(config: any = { connectionString: CONNECTION }): ApplicationInsights {
+        const client = new ApplicationInsights({ config });
+        this._clients.push(client);
+        return client;
+    }
+
+    private _records(): any[] {
+        let result: any[] = [];
+        arrForEach(this._requests, (request) => {
+            // Internal exporter health metrics use a separate endpoint, not the application's destination.
+            if (String(request.input).indexOf("https://shim.invalid/") === 0) {
+                // Modern browsers gzip the exporter's UTF-8 JSON envelope array.
+                const body = request.init.body;
+                const bytes = typeof body !== "string" && body[0] === 31 && body[1] === 139 ? pako.ungzip(body) : body;
+                const text = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
+                result = result.concat(JSON.parse(text));
+            }
+        });
+        return result;
+    }
+
+    private _finish(client: ApplicationInsights, check: () => void): IPromise<void> {
+        return client.flush().then(() => {
+            check();
+        }).finally(() => client.unload().then(() => undefined));
+    }
+
+    private _mockRuntime(): any {
+        const runtime: any = { logger: { emit: this.sandbox.spy() } };
+        const pending = createAsyncPromise<any>((resolve, reject) => {
+            runtime.resolve = resolve;
+            runtime.reject = reject;
+        });
+        runtime.started = createAsyncPromise<void>((resolve) => {
+            this.sandbox.stub(browser, "useMicrosoftOpenTelemetry").callsFake((config) => {
+                config.instrumentations[0].setLoggerProvider({ getLogger: () => runtime.logger });
+                resolve();
+                return pending;
+            });
+        });
+        let closed: () => void;
+        runtime.closed = createAsyncPromise<void>((resolve) => {
+            closed = resolve;
+        });
+        runtime.handle = {
+            forceFlush: this.sandbox.stub().callsFake(() => createAsyncResolvedPromise(undefined)),
+            shutdown: this.sandbox.stub().callsFake(() => {
+                closed();
+                return createAsyncResolvedPromise(undefined);
+            })
+        };
+        return runtime;
+    }
+
+    public registerTests() {
+        this.testCase({
+            name: "Immediate legacy calls export in order, preserving dimensions, measurements, severity and exception details",
+            test: () => {
+                const client = this._client();
+                Assert.strictEqual(client, client.loadAppInsights(), "load returns the client immediately");
+                Assert.strictEqual(client, client.loadAppInsights(), "repeated load is idempotent");
+                const event = {
+                    name: "legacy event",
+                    properties: { label: "original", numericDimension: 42, collision: "property" },
+                    measurements: { collision: 8, invalid: Infinity }
+                };
+                client.trackEvent(event, { secondArg: true, extraMeasure: 7, collision: 9 });
+                event.name = "mutated after tracking";
+                client.trackTrace({ message: "verbose message", severityLevel: 0 });
+                client.trackException({ error: new TypeError("legacy exception"), severityLevel: 3 });
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.equal(3, records.length, "only the three manual records are exported");
+                    Assert.equal("EventData", records[0].data.baseType, "event envelope");
+                    Assert.equal("legacy event", records[0].data.baseData.name, "tracking takes a snapshot");
+                    Assert.deepEqual({ label: "original", numericDimension: "42", secondArg: "true" },
+                        records[0].data.baseData.properties, "dimensions are strings");
+                    Assert.deepEqual({ collision: 9, extraMeasure: 7 }, records[0].data.baseData.measurements, "measurement precedence");
+                    Assert.equal("MessageData", records[1].data.baseType, "trace envelope");
+                    Assert.equal(0, records[1].data.baseData.severityLevel, "verbose severity is preserved");
+                    Assert.equal("ExceptionData", records[2].data.baseType, "exception envelope");
+                    Assert.equal("TypeError", records[2].data.baseData.exceptions[0].typeName, "exception type");
+                    Assert.equal("legacy exception", records[2].data.baseData.exceptions[0].message, "exception message");
+                    Assert.equal(3, records[2].data.baseData.severityLevel, "error severity");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Configuration is startup-only, manual-only and rejects unsupported settings without logging values",
+            test: () => {
+                const warnings: string[] = [];
+                const warn = (message: string) => {
+                    warnings.push(message);
+                };
+                const config = { connectionString: CONNECTION, isStorageUseDisabled: true, disableCookiesUsage: true };
+                const translated = translateConfig(config, warn);
+                Assert.deepEqual({ enabled: false }, translated.storage, "storage is off");
+                Assert.deepEqual({ enabled: false }, translated.userContext, "identity is off");
+                Assert.deepEqual({ enabled: false }, translated.session, "sessions are off");
+                Assert.deepEqual({ enabled: false }, translated.pageView, "page views are off");
+                Assert.deepEqual([], translated.spanProcessors, "trace collection is off");
+                config.connectionString = "changed";
+                Assert.equal(CONNECTION, translated.azureMonitor.connectionString, "translation snapshots configuration");
+                arrForEach([
+                    null, [], {}, { connectionString: " " },
+                    { connectionString: CONNECTION, disableTelemetry: true },
+                    { connectionString: CONNECTION, disableCookiesUsage: "yes" },
+                    { connectionString: CONNECTION, samplingPercentage: 50, secret: "not logged" }
+                ], (invalid) => {
+                    Assert.equal(undefined, translateConfig(invalid as any, warn), "invalid or unsupported configuration is off");
+                });
+                Assert.equal(-1, warnings.join(" ").indexOf("not logged"), "diagnostics never echo values");
+                const client = this._client({ connectionString: CONNECTION, disableTelemetry: true }).loadAppInsights();
+                client.trackEvent({ name: "not sent" });
+                return this._finish(client, () => Assert.equal(0, this._records().length, "disabled telemetry is never exported"));
+            }
+        });
+
+        this.testCase({
+            name: "Unsupported explicit ingestion endpoints drop telemetry instead of falling back",
+            test: () => {
+                const key = CONNECTION.split(";")[0];
+                const proxy = "http://private-proxy.invalid";
+                const warn = () => {};
+                arrForEach([
+                    "", "/relative", "https://", "ftp://localhost", proxy, "http://localhost.invalid",
+                    "https://shim.invalid; InGeStIoNeNdPoInT = " + proxy
+                ], (endpoint) => {
+                    const connectionString = key + ";IngestionEndpoint=" + endpoint;
+                    Assert.equal(undefined, translateConfig({ connectionString }, warn), "unsupported explicit endpoint is rejected");
+                });
+                arrForEach([";EndpointSuffix=", ";EndpointSuffix=bad host", ";EndpointSuffix=applicationinsights.azure.cn;Location=bad location"], (fields) => {
+                    Assert.equal(undefined, translateConfig({ connectionString: key + fields }, warn), "invalid suffix-derived destination is rejected");
+                });
+                arrForEach([";BadField", ";=value"], (fields) => {
+                    const connectionString = key + fields + ";IngestionEndpoint=https://shim.invalid";
+                    Assert.equal(undefined, translateConfig({ connectionString }, warn), "malformed pairs cannot bypass an explicit destination");
+                });
+                arrForEach([
+                    "", "; ;", ";EndpointSuffix=applicationinsights.azure.cn", ";IngestionEndpoint=https://shim.invalid/path?key=value",
+                    "; InGeStIoNeNdPoInT = http://localhost:3000 ", ";IngestionEndpoint=http://localhost.:3000",
+                    ";IngestionEndpoint=http://127.0.0.2:3000", ";IngestionEndpoint=http://[::1]:3000",
+                    ";EndpointSuffix=bad host;IngestionEndpoint=https://shim.invalid",
+                    ";IngestionEndpoint=" + proxy + ";IngestionEndpoint=https://shim.invalid"
+                ], (fields) => {
+                    const connectionString = key + fields;
+                    const translated = translateConfig({ connectionString }, warn);
+                    Assert.equal(connectionString, translated && translated.azureMonitor.connectionString, "supported destination is unchanged");
+                });
+                const client = this._client({ connectionString: key + ";IngestionEndpoint=" + proxy }).loadAppInsights();
+                client.trackEvent({ name: "must not fall back" });
+                return this._finish(client, () => {
+                    Assert.equal(0, this._requests.length, "neither the proxy nor the fallback destination receives a request");
+                    const warnings = (console.warn as any).args.join(" ");
+                    Assert.ok(warnings.indexOf("Invalid IngestionEndpoint") !== -1, "invalid destination is diagnosed");
+                    Assert.equal(-1, warnings.indexOf(proxy), "diagnostics do not echo the endpoint");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Reserved fields cannot change telemetry type, sampling or identity and exception fields survive the attribute limit",
+            test: () => {
+                const warn = () => {};
+                const properties: any = { "user.id": "custom identity", "exception.message": "not the message" };
+                for (let idx = 0; idx < 130; idx++) {
+                    properties[String(idx)] = "value";
+                }
+                const record = exceptionRecord({ exception: new Error("kept"), properties },
+                    { "microsoft.sample_rate": 10 }, warn);
+                Assert.equal("kept", record.attributes["exception.message"], "exception message is protected");
+                Assert.equal(undefined, record.attributes["user.id"], "identity is not promoted");
+                Assert.equal(undefined, record.attributes["microsoft.sample_rate"], "sampling is not promoted");
+                Assert.equal(128, objKeys(record.attributes).length, "three exception fields plus 125 custom keys");
+                arrForEach(["exception", "browser.page_view", "browser.navigation", "browser.console", "browser.page_visit"], (name) => {
+                    Assert.equal(undefined, eventRecord({ name }, null, warn), "reserved event name is rejected");
+                });
+                arrForEach([0, 1, 2, 3, 4], (value) => {
+                    Assert.equal([5, 9, 13, 17, 21][value], traceRecord({ message: "message", severityLevel: value }, null, warn)
+                        .severityNumber, "legacy severity mapping");
+                });
+                Assert.equal(undefined, traceRecord({ message: "message", severityLevel: 1.5 }, null, warn).severityNumber,
+                    "invalid severity omitted");
+            }
+        });
+
+        this.testCase({
+            name: "Invalid and unsupported calls do not prevent subsequent telemetry or expose payloads",
+            test: () => {
+                const client = this._client();
+                client.trackEvent({ name: "before load" });
+                client.loadAppInsights();
+                client.trackEvent({ name: "exception" });
+                client.trackEvent(null);
+                client.trackException({});
+                client.trackTrace({ message: null });
+                client.trackEvent({ name: "wrong destination", iKey: "private destination" });
+                client.trackTrace({ message: "wrong destination", iKey: "private destination" });
+                client.trackPageView({ name: "unsupported" });
+                client.trackDependencyData({ target: "sensitive.invalid" });
+                client.trackMetric({ name: "unsupported" });
+                client.trackEvent({ name: "still works" });
+                return this._finish(client, () => {
+                    Assert.equal(1, this._records().length, "only valid supported telemetry exports");
+                    const warnings = (console.warn as any).args.join(" ");
+                    Assert.ok(warnings.indexOf("unsupported") !== -1, "unsupported features are diagnosed");
+                    Assert.equal(-1, warnings.indexOf("sensitive.invalid"), "payload is not echoed");
+                    Assert.equal(-1, warnings.indexOf("private destination"), "per-item routing values are not echoed");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Configuration is captured at load and later destination or collection-policy mutations are ignored",
+            test: () => {
+                const config = { connectionString: CONNECTION, disableTelemetry: false };
+                const client = this._client(config).loadAppInsights();
+                config.connectionString = CONNECTION.replace("000000000001", "000000000002");
+                config.disableTelemetry = true;
+                client.trackEvent({ name: "original destination" });
+                const disabledConfig = { connectionString: CONNECTION, disableTelemetry: true };
+                const disabled = this._client(disabledConfig).loadAppInsights();
+                disabledConfig.disableTelemetry = false;
+                disabled.trackEvent({ name: "must remain disabled" });
+                return createAsyncAllPromise([client.flush(), disabled.flush()]).then(() => {
+                    client.trackEvent({ name: "post-initialization update ignored" });
+                    return this._finish(client, () => {
+                        const records = this._records();
+                        Assert.equal(2, records.length, "only the initially enabled client exports");
+                        arrForEach(records, (record) => {
+                            Assert.equal("00000000-0000-4000-8000-000000000001", record.iKey, "original destination retained");
+                        });
+                    });
+                }).finally(() => disabled.unload().then(() => undefined));
+            }
+        });
+
+        this.testCase({
+            name: "Auto-exception type, stack and id survive translation through the real exporter",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                client.trackException({
+                    id: "legacy-id",
+                    exception: {
+                        message: "auto exception", typeName: "CustomError", stackDetails: { src: "raw", obj: ["first", "second"] },
+                        url: "", lineNumber: 1, columnNumber: 2, error: null
+                    }
+                });
+                return this._finish(client, () => {
+                    const data = this._records()[0].data.baseData;
+                    Assert.equal("CustomError", data.exceptions[0].typeName, "auto-exception type");
+                    Assert.equal("first\nsecond", data.exceptions[0].stack, "auto-exception stack");
+                    Assert.equal("legacy-id", data.properties.id, "exception id retained as a custom property");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Buffered telemetry keeps its call-site context instead of the startup completion context",
+            test: () => {
+                const runtime = this._mockRuntime();
+                const client = this._client().loadAppInsights();
+                const parent = trace.setSpanContext(ROOT_CONTEXT, {
+                    traceId: "12345678901234567890123456789012", spanId: "1234567890123456", traceFlags: TraceFlags.SAMPLED
+                });
+                const active = this.sandbox.stub(context, "active").returns(parent);
+                client.trackEvent({ name: "buffered" });
+                active.returns(ROOT_CONTEXT);
+                return runtime.started.then(() => {
+                    runtime.resolve(runtime.handle);
+                    return this._finish(client, () => {
+                        Assert.strictEqual(parent, runtime.logger.emit.args[0][0].context, "call-site context retained");
+                    });
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Startup rejection drops queued telemetry and lifecycle operations still complete",
+            test: () => {
+                const runtime = this._mockRuntime();
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                return runtime.started.then(() => {
+                    runtime.reject(new Error("private startup details"));
+                    return this._finish(client, () => {
+                        Assert.equal(0, runtime.logger.emit.callCount, "failed startup never drains");
+                        Assert.ok((console.warn as any).args.join(" ").indexOf("Could not start telemetry") !== -1, "actionable warning");
+                        Assert.equal(-1, (console.warn as any).args.join(" ").indexOf("private startup details"), "error not echoed");
+                    });
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Unload during startup discards the queue and shuts down a late handle exactly once",
+            test: () => {
+                const runtime = this._mockRuntime();
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                return runtime.started.then(() => {
+                    const pending = client.unload();
+                    runtime.resolve(runtime.handle);
+                    return pending;
+                }).then(() => runtime.closed).then(() => {
+                    Assert.equal(0, runtime.logger.emit.callCount, "cancelled queue never drains");
+                    Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline disposed once");
+                    return client.unload();
+                }).then(() => Assert.equal(1, runtime.handle.shutdown.callCount, "repeated unload cannot shut down twice"));
+            }
+        });
+
+        this.testCase({
+            name: "A delayed startup timer cannot extend the queue deadline and a late pipeline is cleaned up",
+            test: () => {
+                const runtime = this._mockRuntime();
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                return runtime.started.then(() => {
+                    now += 50001;
+                    client.trackEvent({ name: "too late" });
+                    runtime.resolve(runtime.handle);
+                    return runtime.closed.then(() => this._finish(client, () => {
+                        Assert.equal(0, runtime.logger.emit.callCount, "expired queue never drains");
+                        Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline disposed");
+                    }));
+                });
+            }
+        });
+
+        this.testCase({
+            name: "A backwards clock cannot prevent the startup timer from dropping queued telemetry and releasing flush",
+            useFakeTimers: true,
+            test: () => {
+                const runtime = this._mockRuntime();
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                let flushed = false;
+                client.flush(true, () => {
+                    flushed = true;
+                });
+                this.clock.tick(50);
+                now -= 60000;
+                this.clock.tick(50000);
+                Assert.equal(true, flushed, "elapsed timer releases flush even when the wall clock moved backwards");
+                client.trackEvent({ name: "after timeout" });
+                runtime.resolve(runtime.handle);
+                this.clock.tick(50);
+                Assert.equal(0, runtime.logger.emit.callCount, "timed-out records remain dropped");
+                Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline disposed once");
+                let unloaded = false;
+                client.unload(true, (state) => {
+                    unloaded = true;
+                    Assert.equal(false, state.flushComplete, "no active pipeline to flush");
+                });
+                this.clock.tick(50);
+                Assert.equal(true, unloaded, "unload completes after the expired startup");
+                Assert.equal(1, runtime.handle.shutdown.callCount, "unload does not shut down the late pipeline twice");
+            }
+        });
+
+        this.testCase({
+            name: "Never-settling startup releases flush and unload callbacks at its deadline and still disposes a late handle",
+            useFakeTimers: true,
+            test: () => {
+                const runtime = this._mockRuntime();
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                let flushed = false;
+                client.flush(true, () => {
+                    flushed = true;
+                });
+                this.clock.tick(50050);
+                Assert.equal(true, flushed, "deadline releases flush without waiting for distro startup");
+                let unloaded = false;
+                client.unload(true, (state) => {
+                    unloaded = true;
+                    Assert.equal(false, state.flushComplete, "no active pipeline to flush");
+                });
+                this.clock.tick(50);
+                Assert.equal(true, unloaded, "deadline releases unload callback");
+                Assert.equal(0, runtime.handle.shutdown.callCount, "no handle arrived yet");
+                runtime.resolve(runtime.handle);
+                this.clock.tick(50);
+                Assert.equal(1, runtime.handle.shutdown.callCount, "late handle cleaned up despite settled readiness");
+                Assert.equal(0, runtime.logger.emit.callCount, "timed-out records remain dropped");
+            }
+        });
+
+        this.testCase({
+            name: "Flush and shutdown rejections complete callbacks and do not leak callback failures",
+            test: () => {
+                const runtime = this._mockRuntime();
+                runtime.handle.forceFlush.callsFake(() => createAsyncPromise((resolve, reject) => reject(new Error("private flush"))));
+                runtime.handle.shutdown.callsFake(() => createAsyncPromise((resolve, reject) => reject(new Error("private shutdown"))));
+                const client = this._client().loadAppInsights();
+                return runtime.started.then(() => {
+                    runtime.resolve(runtime.handle);
+                    return createAsyncPromise<void>((resolve) => {
+                        client.flush(true, () => {
+                            resolve();
+                            throw new Error("private callback");
+                        });
+                    });
+                }).then(() => {
+                    return createAsyncPromise<void>((resolve) => {
+                        client.unload(false, (state) => {
+                            Assert.equal(false, state.flushComplete, "shutdown rejection reported");
+                            resolve();
+                        }, 10);
+                    });
+                }).then(() => {
+                    const warnings = (console.warn as any).args.join(" ");
+                    Assert.ok(warnings.indexOf("Flush failed") !== -1, "flush rejection diagnosed");
+                    Assert.ok(warnings.indexOf("Unload failed") !== -1, "shutdown rejection diagnosed");
+                    Assert.ok(warnings.indexOf("Completion callback failed") !== -1, "callback rejection observed");
+                    Assert.equal(-1, warnings.indexOf("private"), "errors never echoed");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Startup buffering is bounded to 100 items with one overflow warning",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                for (let idx = 0; idx < 102; idx++) {
+                    client.trackEvent({ name: "event " + idx });
+                }
+                return this._finish(client, () => {
+                    Assert.equal(100, this._records().length, "queue is bounded");
+                    Assert.equal("event 99", this._records()[99].data.baseData.name, "arrival order is retained");
+                    let overflow = 0;
+                    arrForEach((console.warn as any).args, (args) => {
+                        overflow += args[0].indexOf("queue full") !== -1 ? 1 : 0;
+                    });
+                    Assert.equal(1, overflow, "overflow warns once");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Synchronous requests warn and callbacks remain asynchronous; unloading is idempotent",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                client.trackTrace({ message: "flush me" });
+                let called = false;
+                Assert.equal(undefined, client.flush(false, () => {
+                    called = true;
+                }), "callback flush returns void");
+                Assert.equal(false, called, "flush callback is not synchronous");
+                return this._finish(client, () => {
+                    Assert.equal(true, called, "flush callback completed");
+                }).then(() => {
+                    Assert.strictEqual(client.unload(), client.unload(), "shutdown promise is shared");
+                    return client.unload();
+                }).then((state) => {
+                    Assert.deepEqual({ reason: 50, isAsync: true, flushComplete: true }, state, "legacy unload state");
+                    client.trackEvent({ name: "after unload" });
+                    client.loadAppInsights();
+                    Assert.equal(1, this._records().length, "unloaded client cannot restart or export");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Unload immediately after load cancels startup and discards buffered records",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                client.trackEvent({ name: "queued" });
+                const pending = client.unload();
+                Assert.strictEqual(pending, client.unload(), "unload is idempotent during startup");
+                return pending.then((state) => {
+                    Assert.equal(false, state.flushComplete, "no pipeline was started");
+                    return client.flush();
+                }).then(() => Assert.equal(0, this._records().length, "queued records discarded"));
+            }
+        });
+
+        this.testCase({
+            name: "A native distro instance and shim keep independent destinations and lifecycle ownership",
+            test: () => {
+                let logger: any;
+                const config = translateConfig({ connectionString: CONNECTION.replace("000000000001", "000000000003") }, () => {});
+                config.instrumentations = [{
+                    getConfig: () => ({ enabled: true }),
+                    setTracerProvider: () => {},
+                    setLoggerProvider: (provider) => {
+                        logger = provider.getLogger("native-test");
+                    },
+                    enable: () => {},
+                    disable: () => {}
+                }];
+                return doAwait(browser.useMicrosoftOpenTelemetry(config), (native) => {
+                    const client = this._client().loadAppInsights();
+                    client.trackEvent({ name: "shim event" });
+                    return this._finish(client, () => {
+                        Assert.equal(1, this._records().length, "shim exports only to its own pipeline");
+                    }).then(() => {
+                        logger.emit({ eventName: "native event" });
+                        return native.forceFlush();
+                    }).then(() => {
+                        const records = this._records();
+                        Assert.equal(2, records.length, "native pipeline remains active after shim unload");
+                        Assert.equal("00000000-0000-4000-8000-000000000001", records[0].iKey, "shim destination");
+                        Assert.equal("00000000-0000-4000-8000-000000000003", records[1].iKey, "native destination");
+                    }).finally(() => native.shutdown());
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Two shim clients route independently and unloading one leaves the other active",
+            test: () => {
+                const first = this._client().loadAppInsights();
+                const second = this._client({
+                    connectionString: CONNECTION.replace("000000000001", "000000000002")
+                }).loadAppInsights();
+                first.trackEvent({ name: "first" });
+                second.trackEvent({ name: "second" });
+                return createAsyncAllPromise([first.flush(), second.flush()]).then(() => {
+                    const records = this._records();
+                    Assert.equal(2, records.length, "one record per instance");
+                    Assert.ok(records[0].iKey !== records[1].iKey, "destinations stay independent");
+                    return first.unload();
+                }).then(() => {
+                    second.trackEvent({ name: "still active" });
+                    return this._finish(second, () => Assert.equal(3, this._records().length, "second instance still exports"));
+                });
+            }
+        });
+    }
+}
