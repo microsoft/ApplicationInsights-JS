@@ -1,5 +1,5 @@
 {
-    "version": "1.1.7",
+    "version": "1.0.7",
     "enabled": true,
     "featureOptIn": {
         "iKeyUsage": {
@@ -14,7 +14,7 @@
             }
         },
         "zipPayload": {
-            "mode": 2
+            "mode": 1
         },
         "CdnUsage": {
             "mode": 4,
