@@ -71,7 +71,7 @@
         "grunt-contrib-copy": "^1.0.0",
         "grunt-contrib-uglify": "^5.2.1",
         "eventemitter2": "6.4.9",
-        "puppeteer": "^24.40.0",
+        "puppeteer": "^25.13.0",
         "rollup": "^3.20.0",
         "rollup-plugin-cleanup": "^3.2.1",
         "rollup-plugin-sourcemaps": "^0.6.3",
@@ -91,7 +91,7 @@
             "brace-expansion": "^1.1.18"
         },
         "@microsoft/api-extractor": "7.58.7",
-        "decode-uri-component": ">=0.5.0",
+        "decode-uri-component": "0.5.1",
         "brace-expansion": "^5.0.12",
         "extract-zip": "npm:@electron-internal/extract-zip@^1.0.5",
         "linkify-it": "^5.0.2",

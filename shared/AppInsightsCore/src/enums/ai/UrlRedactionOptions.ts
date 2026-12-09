@@ -21,7 +21,7 @@ export const enum eUrlRedactionOptions {
 
     /**
      * This will append any additional queryParams that the user has provided through redactQueryParams config to the default set i.e to
-     * @defaultValue ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature"].
+     * @defaultValue ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token"].
      */
     appendToDefault = 3,
 
@@ -56,7 +56,7 @@ export const UrlRedactionOptions = (/* @__PURE__ */ createEnumStyle<typeof eUrlR
 
     /**
      * This will append any additional queryParams that the user has provided through redactQueryParams config to the default set i.e to
-     * @defaultValue ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature"].
+     * @defaultValue ["sig", "Signature", "AWSAccessKeyId", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token"].
      */
     appendToDefault: eUrlRedactionOptions.appendToDefault,
 

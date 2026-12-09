@@ -99,7 +99,7 @@ export class SerializerTest extends AITestClass {
                 this.onDone(() => logger.unload(false));
                 let report = this.sandbox.spy(logger, "throwInternal");
                 let serializer = new Serializer(null, null, null, null, null, null, null, logger);
-                let bad = { name: "bad", data: { get broken() { throw new Error("Unreadable field"); } } };
+                let bad = { name: "private event", get baseType(): string { throw new TypeError("private field value"); } };
                 let good = { name: "good" };
                 let batch = EventBatch.create("1234-5678", [bad, good]);
                 let payload = serializer.createPayload(0, false, false, false, SendRequestReason.NormalSchedule, EventSendType.Batched);
@@ -108,13 +108,39 @@ export class SerializerTest extends AITestClass {
 
                 QUnit.assert.ok(report.calledOnce, "The failure was reported once");
                 QUnit.assert.strictEqual(report.firstCall.args[1], _eInternalMessageId.CannotSerializeObject);
-                QUnit.assert.ok(report.firstCall.args[2].indexOf("Unreadable field") !== -1, "The diagnostic includes the exception");
+                QUnit.assert.deepEqual(report.firstCall.args[3], { exceptionType: "TypeError" });
+                let diagnostic = JSON.stringify(report.firstCall.args);
+                QUnit.assert.strictEqual(diagnostic.indexOf("private"), -1, "Neither the event nor the exception text was logged");
                 QUnit.assert.strictEqual(payload.numEvents, 1);
                 QUnit.assert.strictEqual(JSON.parse(payload.payloadBlob).name, "good");
                 QUnit.assert.deepEqual(batch.events(), [good]);
                 QUnit.assert.strictEqual(payload.failedEvts.length, 1);
                 QUnit.assert.strictEqual(payload.failedEvts[0].events()[0], bad);
                 QUnit.assert.strictEqual(payload.sizeExceed.length, 0);
+            }
+        });
+
+        this.testCase({
+            name: "getEventBlob still reports failures when the exception name is private or unreadable",
+            test: () => {
+                let logger = new DiagnosticLogger();
+                this.onDone(() => logger.unload(false));
+                let report = this.sandbox.spy(logger, "throwInternal");
+                let serializer = new Serializer(null, null, null, null, null, null, null, logger);
+                let renamed = new Error();
+                renamed.name = "private error name";
+                let unreadable = Object.defineProperty(new Error(), "name", {
+                    get: () => { throw new Error("private getter failure"); }
+                });
+
+                [renamed, unreadable, { detail: "private value" }].forEach((error, idx) => {
+                    let blob = serializer.getEventBlob({ name: "private event", get baseType(): string { throw error; } });
+
+                    QUnit.assert.strictEqual(blob, null);
+                    QUnit.assert.strictEqual(report.callCount, idx + 1, "Each failure was reported");
+                    QUnit.assert.deepEqual(report.lastCall.args[3], { exceptionType: "Unknown" });
+                    QUnit.assert.strictEqual(JSON.stringify(report.lastCall.args).indexOf("private"), -1);
+                });
             }
         });
 

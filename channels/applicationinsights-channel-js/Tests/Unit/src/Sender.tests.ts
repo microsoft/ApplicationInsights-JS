@@ -6,7 +6,7 @@ import {
     Exception, CtxTagKeys, DEFAULT_BREEZE_ENDPOINT, DEFAULT_BREEZE_PATH, utlCanUseSessionStorage, utlGetSessionStorage, utlSetSessionStorage,
     ITelemetryItem, AppInsightsCore, ITelemetryPlugin, DiagnosticLogger, NotificationManager, SendRequestReason, _eInternalMessageId, safeGetLogger,
     isString, isArray, arrForEach, isBeaconsSupported, isFeatureEnabled, IXHROverride, IPayloadData,TransportType, getWindow, ActiveStatus,
-    FeatureOptInMode, INotificationListener, createSdkStatsNotifCbk
+    FeatureOptInMode, INotificationListener, UrlRedactionOptions, createSdkStatsNotifCbk
 } from "@microsoft/applicationinsights-core-js";
 import { ArraySendBuffer, SessionStorageSendBuffer } from "../../../src/SendBuffer";
 import { STR_ZIP_PAYLOAD, STR_ZIP_PAYLOAD_V2 } from "../../../src/Constants";
@@ -3854,6 +3854,158 @@ export class SenderTests extends AITestClass {
 
                 // Assert timestamp
                 QUnit.assert.ok(appInsightsEnvelope.time);
+            }
+        });
+
+        this.testCase({
+            name: "AppInsightsTests: Dependency envelopes honor runtime URL redaction configuration",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                core.initialize({
+                    instrumentationKey: "00000000-0000-0000-0000-000000000001",
+                    extensionConfig: {
+                        [this._sender.identifier]: { enableSessionStorageBuffer: false }
+                    },
+                    redactUrls: false,
+                    redactQueryParams: ["token"]
+                }, [this._sender]);
+                this.onDone(() => core.unload(false));
+                const credentials = "u".repeat(300) + ":" + "p".repeat(300);
+                const name = "GET https://" + credentials + "@example.com/api?sig=secret stuff&token=custom value&q=two  words";
+                const modes = [false, UrlRedactionOptions.false, UrlRedactionOptions.replaceDefault,
+                    UrlRedactionOptions.appendToDefault, UrlRedactionOptions.usernamePasswordOnly, UrlRedactionOptions.queryParamsOnly];
+                const queries = ["sig=secret stuff&token=custom value", "sig=secret stuff&token=custom value",
+                    "sig=secret stuff&token=REDACTED", "sig=REDACTED&token=REDACTED",
+                    "sig=secret stuff&token=custom value", "sig=REDACTED&token=custom value"];
+                for (let i = 0; i < modes.length; i++) {
+                    core.config.redactUrls = modes[i];
+                    core.track({
+                        name: "dependency",
+                        baseType: "RemoteDependencyData",
+                        baseData: {
+                            id: "dependency-id",
+                            name,
+                            target: "https://example.com/api",
+                            duration: 1,
+                            success: true,
+                            responseCode: 200,
+                            type: "Fetch"
+                        }
+                    });
+                    const items = this._sender._buffer.getItems();
+                    QUnit.assert.equal(i + 1, items.length, "Each runtime mode buffers one envelope");
+                    const data = JSON.parse(items[i].item).data.baseData;
+                    const userInfo = i < 2 || modes[i] === UrlRedactionOptions.queryParamsOnly ? credentials : "REDACTED:REDACTED";
+                    const expected = "GET https://" + userInfo + "@example.com/api?" + queries[i] + "&q=two  words";
+                    QUnit.assert.equal(expected, data.data,
+                        "Serialized dependency data honors redaction mode " + modes[i]);
+                    QUnit.assert.equal(expected, data.name, "Serialized dependency name honors redaction mode " + modes[i]);
+                }
+
+                core.config.redactUrls = true;
+                const names = [
+                    ["GET https://user:password@example.com/api?sig=secret",
+                        "GET https://REDACTED:REDACTED@example.com/api?sig=REDACTED"],
+                    ["GET //user:password@example.com/api?sig=secret",
+                        "GET //REDACTED:REDACTED@example.com/api?sig=REDACTED"],
+                    ["//alice@example.com/api?sig=secret", "//alice@example.com/api?sig=REDACTED"],
+                    ["GET https://alice@example.com/api?sig=secret", "GET https://alice@example.com/api?sig=REDACTED"]
+                ];
+                for (let i = 0; i < names.length; i++) {
+                    core.track({ name: "dependency", baseType: "RemoteDependencyData", baseData: {
+                        id: "dependency-id", name: names[i][0], target: "https://example.com/api",
+                        duration: 1, success: true, responseCode: 200, type: "Fetch"
+                    } });
+                    const items = this._sender._buffer.getItems();
+                    QUnit.assert.equal(modes.length + i + 1, items.length, "Each manual dependency produces one envelope");
+                    const data = JSON.parse(items[items.length - 1].item).data.baseData;
+                    QUnit.assert.equal(names[i][1], data.name, "Manual dependency name is redacted before serialization");
+                    QUnit.assert.equal(names[i][1], data.data, "Manual dependency data reuses the redacted command");
+                    QUnit.assert.equal("example.com", data.target, "The dependency target remains the host");
+                    QUnit.assert.equal(-1, JSON.stringify(data).indexOf("password"), "No password reaches the serialized dependency");
+                    QUnit.assert.equal(-1, JSON.stringify(data).indexOf("secret"), "No signature reaches the serialized dependency");
+                }
+            }
+        });
+
+        this.testCase({
+            name: "AppInsightsTests: Dependency envelopes redact fallback names without DOM URL parsing",
+            test: () => {
+                const url = "https://example.com/api?sig=SECRET_QUERY&token=SECRET_CUSTOM";
+                const config: { redactUrls: UrlRedactionOptions; redactQueryParams: string[] } = {
+                    redactUrls: true, redactQueryParams: ["token"]
+                };
+                const modes = [true, false, UrlRedactionOptions.replaceDefault, UrlRedactionOptions.appendToDefault];
+                const queries = ["sig=REDACTED&token=SECRET_CUSTOM", "sig=SECRET_QUERY&token=SECRET_CUSTOM",
+                    "sig=SECRET_QUERY&token=REDACTED", "sig=REDACTED&token=REDACTED"];
+                const results: { name: string; target: string; expected: string; mode: UrlRedactionOptions }[] = [];
+                const createElement = this.sandbox.stub(document, "createElement").value(undefined);
+                try {
+                    arrForEach(modes, (mode, i) => {
+                        config.redactUrls = mode;
+                        arrForEach(["", "   "], (commandName) => {
+                            const inputEnvelope: ITelemetryItem = {
+                                name: "dependency",
+                                baseType: "RemoteDependencyData",
+                                baseData: {
+                                    id: "dependency-id", name: commandName, target: url,
+                                    duration: 1, success: true, responseCode: 200, type: "Fetch"
+                                }
+                            };
+                            const envelope = Sender.constructEnvelope(inputEnvelope, this._instrumentationKey, null, undefined, config);
+                            const data = envelope.data.baseData;
+                            results.push({ name: data.name, target: data.target, expected: "https://example.com/api?" + queries[i], mode });
+                        });
+                    });
+                } finally {
+                    createElement.restore();
+                }
+                arrForEach(results, (result) => {
+                    QUnit.assert.equal(result.expected, result.name,
+                        "Fallback name honors redaction mode " + result.mode + " for an empty or whitespace-only command");
+                    QUnit.assert.equal("example.com", result.target, "Fallback parsing still extracts the host");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "URL redaction: page-view envelopes honor runtime settings without a default second pass",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                core.initialize({
+                    instrumentationKey: "00000000-0000-0000-0000-000000000001",
+                    extensionConfig: { [this._sender.identifier]: { enableSessionStorageBuffer: false } },
+                    redactUrls: false,
+                    redactQueryParams: ["token"]
+                }, [this._sender]);
+                this.onDone(() => core.unload(false));
+                this._sender.pause();
+                const input = "http://alice@127.0.0.1:59368/page?sig=SECRET_SIG&token=SECRET_CUSTOM&q=two%20words";
+                const modes = [false, UrlRedactionOptions.false, UrlRedactionOptions.replaceDefault,
+                    UrlRedactionOptions.appendToDefault, UrlRedactionOptions.usernamePasswordOnly,
+                    UrlRedactionOptions.queryParamsOnly, true];
+                const expected = [input, input, input.replace("SECRET_CUSTOM", "REDACTED"),
+                    input.replace(/SECRET_[A-Z_]+/g, "REDACTED"), input,
+                    input.replace("SECRET_SIG", "REDACTED"), input.replace("SECRET_SIG", "REDACTED")];
+                let count = 0;
+                arrForEach(modes, (mode, i) => {
+                    core.config.redactUrls = mode;
+                    arrForEach([input, input.replace("alice@", "alice:SECRET_PASSWORD@")], (url, credentialIndex) => {
+                        const redactCredentials = mode !== false && mode !== UrlRedactionOptions.false &&
+                            mode !== UrlRedactionOptions.queryParamsOnly;
+                        const expectedUrl = credentialIndex === 0 ? expected[i] : expected[i].replace("alice@",
+                            redactCredentials ? "REDACTED:REDACTED@" : "alice:SECRET_PASSWORD@");
+                        arrForEach(["PageviewData", "PageviewPerformanceData"], (baseType) => {
+                            core.track({ name: "redaction", baseType, baseData: { name: "page", uri: url } });
+                            const items = this._sender._buffer.getItems();
+                            QUnit.assert.equal(++count, items.length, "Each page view produces one envelope");
+                            const data = JSON.parse(items[items.length - 1].item).data.baseData;
+                            QUnit.assert.equal(expectedUrl, data.url, baseType + " preserves the active redaction mode " + mode);
+                        });
+                    });
+                });
             }
         });
 

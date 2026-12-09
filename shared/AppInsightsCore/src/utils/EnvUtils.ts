@@ -5,7 +5,7 @@
 import { getGlobal, strShimObject, strShimPrototype, strShimUndefined } from "@microsoft/applicationinsights-shims";
 import {
     ICachedValue, arrForEach, createCachedValue, getDeferred, getDocument, getInst, getLazy, getNavigator, getPerformance, hasNavigator,
-    isFunction, isNullOrUndefined, isString, isUndefined, mathMax, strIndexOf, strSubstring
+    isFunction, isNullOrUndefined, isString, isUndefined, mathMax, strIndexOf, strLastIndexOf, strSubstring
 } from "@nevware21/ts-utils";
 import { DEFAULT_SENSITIVE_PARAMS, STR_EMPTY, STR_REDACTED } from "../constants/InternalConstants";
 import { eUrlRedactionOptions } from "../enums/ai/UrlRedactionOptions";
@@ -441,7 +441,20 @@ export function sendCustomEvent(evtName: string, cfg?: any, customDetails?: any)
  */
 /*#__NO_SIDE_EFFECTS__*/
 function redactUserInfo(url: string): string {
-    return url.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:@]{1,200}):([^@]{1,200})@(.*)$/, "$1REDACTED:REDACTED@$4");
+    // Inspect only the authority; the last @ separates all user-info from the host.
+    // eslint-disable-next-line security/detect-unsafe-regex -- Anchored scheme and authority scans have disjoint delimiters.
+    const match = /^((?:[a-zA-Z][a-zA-Z0-9+.-]*:)?\/\/)([^/?#\\]*)/.exec(url);
+    if (match) {
+        const authority = match[2];
+        const atIndex = strLastIndexOf(authority, "@");
+        if (atIndex > 0 && atIndex < authority.length - 1) {
+            const userInfo = strSubstring(authority, 0, atIndex);
+            if (strIndexOf(userInfo, ":") !== -1) {
+                return match[1] + STR_REDACTED + ":" + STR_REDACTED + strSubstring(url, match[1].length + atIndex);
+            }
+        }
+    }
+    return url;
 }
 
 /**
@@ -453,7 +466,8 @@ function redactUserInfo(url: string): string {
 function redactQueryParameters(url: string, config?: IConfiguration): string {
     let sensitiveParams: string[];
     const questionMarkIndex = strIndexOf(url, "?");
-    if (questionMarkIndex === -1) {
+    const fragmentIndex = strIndexOf(url, "#");
+    if (questionMarkIndex === -1 || (fragmentIndex !== -1 && fragmentIndex < questionMarkIndex)) {
         return url;
     }
 
@@ -462,7 +476,7 @@ function redactQueryParameters(url: string, config?: IConfiguration): string {
     if (option === eUrlRedactionOptions.appendToDefault) {
         sensitiveParams = DEFAULT_SENSITIVE_PARAMS.concat(config.redactQueryParams);
     } else if (option === eUrlRedactionOptions.replaceDefault) {
-        sensitiveParams = config.redactQueryParams;
+        sensitiveParams = config.redactQueryParams || [];
     } else {
         sensitiveParams = DEFAULT_SENSITIVE_PARAMS;
     }
@@ -498,6 +512,7 @@ function redactQueryParameters(url: string, config?: IConfiguration): string {
         for (let i = 0; i < pairs.length; i++) {
             const pair = pairs[i];
             if (!pair) {
+                resultParts.push(pair);
                 continue;
             }
             
@@ -546,7 +561,7 @@ function redactQueryParameters(url: string, config?: IConfiguration): string {
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function fieldRedaction(input: string, config: IConfiguration): string {
-    if (!input || !isString(input) || strIndexOf(input, " ") !== -1) {
+    if (!input || !isString(input)) {
         return input;
     }
 
@@ -574,14 +589,42 @@ export function fieldRedaction(input: string, config: IConfiguration): string {
     }
 
     try {
-        let result = input;
+        const parts = input.split(" ");
+        const hasSpaces = parts.length > 1;
+        let prefix = STR_EMPTY;
+        // Separate the HTTP method token without normalizing any spaces in the URL.
+        if (hasSpaces && parts[0] && !/[^!#$%&'*+.^_`|~0-9A-Za-z-]/.test(parts[0])) {
+            prefix = parts.shift() + " ";
+        }
+        let result = parts.join(" ");
+
+        if (hasSpaces) {
+            // Validate components rather than rejecting spaces anywhere in a URL.
+            const fragmentIndex = strIndexOf(result, "#");
+            const fragment = fragmentIndex === -1 ? STR_EMPTY : strSubstring(result, fragmentIndex);
+            const url = fragmentIndex === -1 ? result : strSubstring(result, 0, fragmentIndex);
+            const queryIndex = strIndexOf(url, "?");
+            const baseUrl = queryIndex === -1 ? url : strSubstring(url, 0, queryIndex);
+            const query = queryIndex === -1 ? STR_EMPTY : strSubstring(url, queryIndex + 1);
+
+            // Accept relative references or scheme://authority, not opaque URIs or backslash-delimited paths.
+            if (/\\/.test(baseUrl) || (/^[^/:]*:/.test(baseUrl) && !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]+/.test(baseUrl))) {
+                return input;
+            }
+
+            // Only literal spaces in query values are supported, not keys, fragments or control characters.
+            // eslint-disable-next-line no-control-regex
+            if (/\s/.test(baseUrl + fragment) || /[\x00-\x1f\x7f]|[^\S ]/.test(result) || /(^|&)[^=&]* /.test(query)) {
+                return input;
+            }
+        }
         if (hasCredentials) {
-            result = redactUserInfo(input);
+            result = redactUserInfo(result);
         }
         if (hasQueryParams) {
             result = redactQueryParameters(result, config);
         }
-        return result;
+        return prefix + result;
     } catch (e) {
         return input;
     }
