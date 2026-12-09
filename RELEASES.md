@@ -19,6 +19,7 @@
 
 ### Bug Fixes
 
+- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. The `ai.location.country` tag name is unchanged.
 - URL redaction now handles HTTP method-prefixed dependency names and literal spaces in query parameter values while preserving
   URL formatting and rejecting ambiguous whitespace outside those values. Long username/password credentials are also redacted.
   Fetch URL inputs retain endpoint exclusions, and dependency/page-view serialization respects the configured redaction mode.
@@ -1919,9 +1920,9 @@ appInsights.trackException({ error: new Error() });
 appInsights.trackException({ exception: new Error() });
 ```
 
-### Correlation Header Domain Whitelisting #869
+### Correlation Header Domain Allow List #869
 
-Second, the ability to only send correlation headers to specific, whitelisted domains is now available as a configuration option , `correlationHeaderDomains`. It accepts an `array` of domain `strings`. Wildcards ("*") are okay. By populating this array, all other domains which your application makes requests to will **not** have correlation headers included. This setting makes it easy to avoid OPTIONS requests to services outside of your control.
+Second, the ability to only send correlation headers to specific, allowed domains is now available as a configuration option , `correlationHeaderDomains`. It accepts an `array` of domain `strings`. Wildcards ("*") are okay. By populating this array, all other domains which your application makes requests to will **not** have correlation headers included. This setting makes it easy to avoid OPTIONS requests to services outside of your control.
 
 You can use the inclusion list and the exclusion list in conjunction with each other to add correlation headers to a particular domain, `example.com`, and at the same time exclude headers from a prefixed version of it, `no-headers.example.com`.
 
@@ -1945,7 +1946,7 @@ appInsights.addTelemetryInitializer(telemetryInitializer);
 ```
 
 ### Changelog
-#869 - config: add ability to whitelist specific domains for adding correlation headers
+#869 - config: add ability to allow specific domains for adding correlation headers
 #893 - docs: fix sample configuration settings
 #899 - common: replace Array.some with Array.forEach to simplify polyfill story, add tests
 #902 - snippet: add missing methods to lazy loaders
