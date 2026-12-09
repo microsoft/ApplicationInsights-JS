@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-import { asString, isObject, isString, objForEachKey, strSubstr, strSubstring, strTrim } from "@nevware21/ts-utils";
+import { asString, isObject, isString, objForEachKey, objHasOwn, strSubstr, strSubstring, strTrim } from "@nevware21/ts-utils";
 import { _throwInternal } from "../../../diagnostics/DiagnosticLogger";
 import { _eInternalMessageId, eLoggingSeverity } from "../../../enums/ai/LoggingEnums";
 import { IConfiguration } from "../../../interfaces/ai/IConfiguration";
@@ -46,22 +46,35 @@ export const enum DataSanitizerValues {
     MAX_EXCEPTION_LENGTH = 32768
 }
 
+/**
+ * Truncates the value to at most maxLength UTF-16 code units without splitting a surrogate pair,
+ * so a truncated non-BMP character (e.g. emoji or supplementary CJK) is dropped rather than left as a lone high surrogate.
+ */
+function _dsTruncate(value: string, maxLength: number): string {
+    let result = strSubstring(value, 0, maxLength);
+    let len = result.length;
+    if (len > 0 && len < value.length) {
+        let lastCode = result.charCodeAt(len - 1);
+        let nextCode = value.charCodeAt(len);
+        if (lastCode >= 0xD800 && lastCode <= 0xDBFF && nextCode >= 0xDC00 && nextCode <= 0xDFFF) {
+            result = strSubstring(result, 0, len - 1);
+        }
+    }
+
+    return result;
+}
+
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeKeyAndAddUniqueness(logger: IDiagnosticLogger, key: any, map: any) {
-    const origLength = key.length;
-    let field = dataSanitizeKey(logger, key);
-
-    // validation truncated the length.  We need to add uniqueness
-    if (field.length !== origLength) {
-        let i = 0;
-        let uniqueField = field;
-        while (map[uniqueField] !== undefined) {
-            i++;
-            uniqueField = strSubstring(field, 0, DataSanitizerValues.MAX_NAME_LENGTH - 3) + dsPadNumber(i);
-        }
-        field = uniqueField;
+    const field = dataSanitizeKey(logger, key);
+    let i = 0;
+    let uniqueField = field;
+    while (objHasOwn(map, uniqueField)) {
+        i++;
+        const suffix = i < 1000 ? dsPadNumber(i) : asString(i);
+        uniqueField = _dsTruncate(field, DataSanitizerValues.MAX_NAME_LENGTH - suffix.length) + suffix;
     }
-    return field;
+    return uniqueField;
 }
 
 /*#__NO_SIDE_EFFECTS__*/
@@ -73,7 +86,7 @@ export function dataSanitizeKey(logger: IDiagnosticLogger, name: any) {
 
         // truncate the string to 150 chars
         if (name.length > DataSanitizerValues.MAX_NAME_LENGTH) {
-            nameTrunc = strSubstring(name, 0, DataSanitizerValues.MAX_NAME_LENGTH);
+            nameTrunc = _dsTruncate(name, DataSanitizerValues.MAX_NAME_LENGTH);
             _throwInternal(logger,
                 eLoggingSeverity.WARNING,
                 _eInternalMessageId.NameTooLong,
@@ -92,7 +105,7 @@ export function dataSanitizeString(logger: IDiagnosticLogger, value: any, maxLen
         maxLength = maxLength ? maxLength : DataSanitizerValues.MAX_STRING_LENGTH; // in case default parameters dont work
         value = strTrim(asString(value));
         if (value.length > maxLength) {
-            valueTrunc = strSubstring(value, 0, maxLength);
+            valueTrunc = _dsTruncate(value, maxLength);
             _throwInternal(logger,
                 eLoggingSeverity.WARNING,
                 _eInternalMessageId.StringValueTooLong,
@@ -101,7 +114,7 @@ export function dataSanitizeString(logger: IDiagnosticLogger, value: any, maxLen
         }
     }
 
-    return valueTrunc || value;
+    return valueTrunc !== undefined ? valueTrunc : value;
 }
 
 /*#__NO_SIDE_EFFECTS__*/
@@ -117,7 +130,7 @@ export function dataSanitizeMessage(logger: IDiagnosticLogger, message: any) {
     let messageTrunc : String;
     if (message) {
         if (message.length > DataSanitizerValues.MAX_MESSAGE_LENGTH) {
-            messageTrunc = strSubstring(message, 0, DataSanitizerValues.MAX_MESSAGE_LENGTH);
+            messageTrunc = _dsTruncate(message, DataSanitizerValues.MAX_MESSAGE_LENGTH);
             _throwInternal(logger,
                 eLoggingSeverity.WARNING, _eInternalMessageId.MessageTruncated,
                 "message is too long, it has been truncated to " + DataSanitizerValues.MAX_MESSAGE_LENGTH + " characters.",
@@ -136,7 +149,7 @@ export function dataSanitizeException(logger: IDiagnosticLogger, exception: any)
         // Make surte its a string
         let value:string = "" + exception;
         if (value.length > DataSanitizerValues.MAX_EXCEPTION_LENGTH) {
-            exceptionTrunc = strSubstring(value, 0, DataSanitizerValues.MAX_EXCEPTION_LENGTH);
+            exceptionTrunc = _dsTruncate(value, DataSanitizerValues.MAX_EXCEPTION_LENGTH);
             _throwInternal(logger,
                 eLoggingSeverity.WARNING, _eInternalMessageId.ExceptionTruncated, "exception is too long, it has been truncated to " + DataSanitizerValues.MAX_EXCEPTION_LENGTH + " characters.",
                 { exception }, true);
@@ -195,7 +208,7 @@ export function dataSanitizeInput(logger: IDiagnosticLogger, input: any, maxLeng
     if (input) {
         input = strTrim(asString(input));
         if (input.length > maxLength) {
-            inputTrunc = strSubstring(input, 0, maxLength);
+            inputTrunc = _dsTruncate(input, maxLength);
             _throwInternal(logger,
                 eLoggingSeverity.WARNING,
                 _msgId,
@@ -205,7 +218,7 @@ export function dataSanitizeInput(logger: IDiagnosticLogger, input: any, maxLeng
         }
     }
 
-    return inputTrunc || input;
+    return inputTrunc !== undefined ? inputTrunc : input;
 }
 
 /*#__NO_SIDE_EFFECTS__*/

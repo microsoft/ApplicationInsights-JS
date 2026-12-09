@@ -1,8 +1,8 @@
-import { strRepeat } from "@nevware21/ts-utils";
+import { objKeys, strRepeat } from "@nevware21/ts-utils";
 import { Assert, AITestClass } from "@microsoft/ai-test-framework";
 import { DiagnosticLogger } from "../../../../src/diagnostics/DiagnosticLogger";
 import { IConfiguration } from "../../../../src/interfaces/ai/IConfiguration";
-import { dataSanitizeInput, dataSanitizeKey, dataSanitizeMessage, DataSanitizerValues, dataSanitizeString, dataSanitizeUrl } from "../../../../src/telemetry/ai/Common/DataSanitizer";
+import { dataSanitizeInput, dataSanitizeKey, dataSanitizeKeyAndAddUniqueness, dataSanitizeMeasurements, dataSanitizeMessage, dataSanitizeProperties, DataSanitizerValues, dataSanitizeString, dataSanitizeUrl } from "../../../../src/telemetry/ai/Common/DataSanitizer";
 import { UrlRedactionOptions } from "../../../../src/enums/ai/UrlRedactionOptions"
 
 export class ApplicationInsightsTests extends AITestClass {
@@ -223,6 +223,129 @@ export class ApplicationInsightsTests extends AITestClass {
                 Assert.equal(1, loggerStub.callCount);
 
                 loggerStub.restore();
+            }
+        });
+
+        this.testCase({
+            name: 'DataSanitizerTests: truncation does not split surrogate pairs',
+            test: () => {
+                const MAX_NAME_LENGTH = DataSanitizerValues.MAX_NAME_LENGTH;
+                const MAX_STRING_LENGTH = DataSanitizerValues.MAX_STRING_LENGTH;
+                const MAX_MESSAGE_LENGTH = DataSanitizerValues.MAX_MESSAGE_LENGTH;
+                const emoji = "\uD83D\uDE00";
+                const hasLoneSurrogate = (value: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value);
+
+                // The pair straddles the limit, so it must be dropped entirely
+                const name = strRepeat("a", MAX_NAME_LENGTH - 1) + emoji + "b";
+                const nameResult = dataSanitizeKey(this.logger, name);
+                Assert.equal(strRepeat("a", MAX_NAME_LENGTH - 1), nameResult);
+                Assert.ok(!hasLoneSurrogate(nameResult));
+
+                // The pair ends exactly at the limit, so it is kept
+                const str = strRepeat("a", MAX_STRING_LENGTH - 2) + emoji + "b";
+                Assert.equal(strRepeat("a", MAX_STRING_LENGTH - 2) + emoji, dataSanitizeString(this.logger, str));
+
+                const message = strRepeat("a", MAX_MESSAGE_LENGTH - 1) + emoji;
+                Assert.ok(!hasLoneSurrogate(dataSanitizeMessage(this.logger, message)));
+
+                const input = strRepeat("a", 9) + emoji;
+                Assert.equal(strRepeat("a", 9), dataSanitizeInput(this.logger, input, 10, 0));
+
+                // Uniqueness shortening of a truncated key must also respect pairs
+                const longKey = strRepeat("a", MAX_NAME_LENGTH - 4) + emoji + strRepeat("b", 10);
+                const map: any = {};
+                map[dataSanitizeKeyAndAddUniqueness(this.logger, longKey, map)] = 1;
+                const uniqueKey = dataSanitizeKeyAndAddUniqueness(this.logger, longKey, map);
+                Assert.equal(strRepeat("a", MAX_NAME_LENGTH - 4) + "001", uniqueKey);
+                Assert.ok(!hasLoneSurrogate(uniqueKey));
+            }
+        });
+
+        this.testCase({
+            name: 'DataSanitizerTests: preserve empty surrogate-safe truncation results',
+            test: () => {
+                const emoji = "\uD83D\uDE00";
+                Assert.equal("", dataSanitizeString(this.logger, emoji, 1));
+                Assert.equal("", dataSanitizeInput(this.logger, emoji, 1, 0));
+                Assert.equal(emoji, dataSanitizeString(this.logger, emoji, 2));
+                Assert.equal(emoji, dataSanitizeInput(this.logger, emoji, 2, 0));
+            }
+        });
+
+        this.testCase({
+            name: "DataSanitizerTests: inherited property names remain unchanged unless an own key collides",
+            test: () => {
+                const properties = {
+                    toString: "string value",
+                    constructor: "constructor value",
+                    hasOwnProperty: "own property value"
+                };
+                const measurements = {
+                    toString: 0,
+                    constructor: 1,
+                    hasOwnProperty: 2
+                };
+
+                Assert.deepEqual(properties, dataSanitizeProperties(this.logger, properties));
+                Assert.deepEqual(measurements, dataSanitizeMeasurements(this.logger, measurements));
+                Assert.equal("toString001", dataSanitizeKeyAndAddUniqueness(this.logger, "toString", { toString: undefined }));
+            }
+        });
+
+        this.testCase({
+            name: "DataSanitizerTests: uniqueness suffixes grow beyond three digits without splitting surrogate pairs",
+            test: () => {
+                const prefix = strRepeat("a", DataSanitizerValues.MAX_NAME_LENGTH - 5);
+                const emoji = "\uD83D\uDE00";
+                const key = prefix + emoji + "bbb";
+                const asciiKey = strRepeat("b", DataSanitizerValues.MAX_NAME_LENGTH);
+                const map: { [key: string]: number } = {};
+                map[key] = 0;
+                map[asciiKey] = 0;
+                for (let i = 0; i < 1000; i++) {
+                    const suffix = ("00" + i).slice(-3);
+                    map[prefix + emoji + suffix] = i;
+                    map[asciiKey.slice(0, -3) + suffix] = i;
+                }
+
+                const uniqueKey = dataSanitizeKeyAndAddUniqueness(this.logger, key, map);
+                Assert.equal(prefix + "1000", uniqueKey);
+                Assert.ok(uniqueKey.length <= DataSanitizerValues.MAX_NAME_LENGTH);
+                map[uniqueKey] = 1000;
+                Assert.equal(prefix + "1001", dataSanitizeKeyAndAddUniqueness(this.logger, key, map));
+                const asciiUniqueKey = dataSanitizeKeyAndAddUniqueness(this.logger, asciiKey, map);
+                Assert.equal(asciiKey.slice(0, -4) + "1000", asciiUniqueKey);
+                Assert.equal(DataSanitizerValues.MAX_NAME_LENGTH, asciiUniqueKey.length);
+            }
+        });
+
+        this.testCase({
+            name: 'DataSanitizerTests: unchanged property keys do not overwrite earlier truncated keys',
+            test: () => {
+                const prefix = strRepeat("a", DataSanitizerValues.MAX_NAME_LENGTH - 1);
+                const properties: { [key: string]: string } = {};
+                properties[prefix + "\uD83D\uDE00"] = "longer key";
+                properties[prefix] = "prefix key";
+
+                const result = dataSanitizeProperties(this.logger, properties);
+                Assert.equal(2, objKeys(result).length);
+                Assert.equal("longer key", result[prefix]);
+                Assert.equal("prefix key", result[strRepeat("a", DataSanitizerValues.MAX_NAME_LENGTH - 3) + "001"]);
+            }
+        });
+
+        this.testCase({
+            name: 'DataSanitizerTests: unchanged measurement keys do not overwrite earlier truncated keys',
+            test: () => {
+                const prefix = strRepeat("a", DataSanitizerValues.MAX_NAME_LENGTH - 1);
+                const measurements: { [key: string]: number } = {};
+                measurements[prefix + "\uD83D\uDE00"] = 0;
+                measurements[prefix] = 2;
+
+                const result = dataSanitizeMeasurements(this.logger, measurements);
+                Assert.equal(2, objKeys(result).length);
+                Assert.equal(0, result[prefix]);
+                Assert.equal(2, result[strRepeat("a", DataSanitizerValues.MAX_NAME_LENGTH - 3) + "001"]);
             }
         });
 
