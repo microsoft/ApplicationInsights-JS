@@ -1,5 +1,5 @@
 {
-    "version": "1.0.6",
+    "version": "1.0.7",
     "enabled": true,
     "featureOptIn": {
         "iKeyUsage": {
@@ -14,7 +14,7 @@
             }
         },
         "zipPayload": {
-            "mode": 3
+            "mode": 1
         },
         "CdnUsage": {
             "mode": 4,
@@ -30,6 +30,10 @@
         }
     },
     "config": {
+        "stats": {
+            "cfgUrl": "https://tst-data.stats.monitor.azure.com/cfg/v1.json",
+            "iKey": "00000000-0000-0000-0000-000000000000"
+        },
         "throttleMgrCfg": {
             "109": { 
                 "disabled": false,
