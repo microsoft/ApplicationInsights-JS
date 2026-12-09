@@ -7,7 +7,8 @@ import sourcemaps from 'rollup-plugin-sourcemaps';
 import dynamicRemove from "@microsoft/dynamicproto-js/tools/rollup/dist/node/removedynamic";
 import { es5Poly, es5Check, importCheck } from "@microsoft/applicationinsights-rollup-es5";
 import { resolve } from 'path';
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
+import MagicString from "magic-string";
 import { canonicalizePureAnnotations } from "./tools/pureAnnotations.mjs";
 
 const rootVersion = require("./package.json").version;
@@ -35,7 +36,8 @@ function fixPureAnnotations() {
     return {
         name: "fix-pure-annotations",
         renderChunk(code) {
-            let normalized = canonicalizePureAnnotations(code);
+            let theString = new MagicString(code);
+            let normalized = canonicalizePureAnnotations(code, theString);
 
             if (normalized === code) {
                 return null;
@@ -43,7 +45,7 @@ function fixPureAnnotations() {
 
             return {
                 code: normalized,
-                map: null
+                map: theString.generateMap({ hires: true })
             };
         }
     };
@@ -180,7 +182,8 @@ function getLocalPackageVer(source, absPath) {
             let idx = absPath.indexOf(grps[3] + "/");
             if (idx != -1) {
                 let basePath = absPath.substring(0, idx + grps[3].length);
-                let pkg = readFileSync(basePath + "/package.json");
+                // A nested TypeScript source directory is not necessarily a package root.
+                let pkg = existsSync(basePath + "/package.json") && readFileSync(basePath + "/package.json");
                 if (pkg) {
                     let ver = JSON.parse(pkg).version;
 

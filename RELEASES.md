@@ -31,6 +31,7 @@
 - Telemetry field truncation no longer splits UTF-16 surrogate pairs, including custom keys shortened to add a uniqueness suffix.
   Property and measurement keys retain unique names even when an unchanged key follows a truncated key, without renaming inherited
   property names or repeating suffixes after 999 collisions.
+- Source maps now retain the original TypeScript sources and mapping positions through SDK build transformations.
 - The 1DS post channel no longer drops events when it encounters frozen event data. It leaves the original data unchanged and preserves custom `toJSON` methods on nested values.
 - OS enrichment now copies customer OS context before adding detected fields, so disabling collection does not retain detected values
   in later events. The full SDK drains OS-queued telemetry before exit channel flushes, independent of page-exit listener order.
