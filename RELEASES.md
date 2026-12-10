@@ -23,7 +23,7 @@
 
 ### Bug Fixes
 
-- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. The `ai.location.country` tag name is unchanged.
+- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. Telemetry tag names are unchanged.
 - URL redaction now handles HTTP method-prefixed dependency names and literal spaces in query parameter values while preserving
   URL formatting and rejecting ambiguous whitespace outside those values. Long username/password credentials are also redacted.
   Fetch URL inputs retain endpoint exclusions, and dependency/page-view serialization respects the configured redaction mode.
