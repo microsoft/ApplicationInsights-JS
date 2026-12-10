@@ -804,6 +804,9 @@ module.exports = function (grunt) {
 
             // If this helper is called then these should always exist
             actions.push("ts:" + name + "-tests");
+            if (name === "aisku") {
+                actions.push("aisku-shim-test-api");
+            }
             actions.push("qunit:" + name);
 
             if (minifySrc && aiMinifyConfig[name + "-reverse"]) {
@@ -1022,6 +1025,19 @@ module.exports = function (grunt) {
         grunt.registerTask("ai-mintests", tsTestActions("appinsights", true));
 
         grunt.registerTask("aisku", tsBuildActions("aisku"));
+        // The OTel API has no AMD/UMD build. Adapt it only for the existing RequireJS test harness.
+        grunt.registerTask("aisku-shim-test-api", function () {
+            var done = this.async();
+            require("rollup").rollup({
+                input: require.resolve("@opentelemetry/api", { paths: [require("path").resolve("AISKU")] }),
+                plugins: [require("@rollup/plugin-node-resolve").nodeResolve(),
+                    require("@rollup/plugin-commonjs")({ defaultIsModuleExports: true })]
+            }).then(function (bundle) {
+                return bundle.write({ file: "AISKU/Tests/Unit/dist/otel-api.js", format: "amd" }).then(function () {
+                    return bundle.close();
+                });
+            }).then(function () { done(); }, function (error) { grunt.log.error(error); done(false); });
+        });
         grunt.registerTask("aisku-min", minTasks("aisku"));
         grunt.registerTask("aisku-restore", restoreTasks("aisku"));
         grunt.registerTask("aiskuunittests", tsTestActions("aisku"));

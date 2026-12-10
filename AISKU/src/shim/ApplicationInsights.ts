@@ -1,0 +1,335 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License.
+
+import dynamicProto from "@microsoft/dynamicproto-js";
+import {
+    IEventTelemetry, IExceptionTelemetry, ITelemetryUnloadState, ITraceTelemetry, getConsole
+} from "@microsoft/applicationinsights-core-js";
+import { BrowserInstrumentation, MicrosoftOpenTelemetryBrowser, useMicrosoftOpenTelemetry } from "@microsoft/opentelemetry-browser";
+import { IPromise, createAsyncPromise, doAwait, doAwaitResponse } from "@nevware21/ts-async";
+import { arrForEach, scheduleTimeout, utcNow } from "@nevware21/ts-utils";
+import { context } from "@opentelemetry/api";
+import { LogRecord, Logger } from "@opentelemetry/api-logs";
+import { ICompatibilityConfig, translateConfig } from "./configuration";
+import { eventRecord, exceptionRecord, traceRecord } from "./logRecords";
+
+function _warn(message: string): void {
+    try {
+        const console = getConsole();
+        if (console && console.warn) {
+            console.warn("[Application Insights browser shim] " + message);
+        }
+    } catch (e) {
+        // Diagnostics must not interrupt host code or expose telemetry/configuration values.
+    }
+}
+
+function _notify<T>(operation: IPromise<T>, callback: (value: T) => void): void {
+    if (callback) {
+        doAwaitResponse(doAwait(operation, callback), (response) => {
+            if (response.rejected) {
+                _warn("Completion callback failed.");
+            }
+        });
+    }
+}
+
+/**
+ * Internal, opt-in browser facade over the OpenTelemetry browser distro.
+ * Not exported by the existing SDK entry points. Requires a modern browser supported by the distro;
+ * ES5 compilation of this facade does not extend the runtime's browser support.
+ * Configuration is captured at startup; runtime updates are not supported in this first surface.
+ * The pinned distro participates in global OpenTelemetry log routing. If the shim starts first,
+ * it can receive unrelated global logs; do not use it alongside another global logging pipeline.
+ */
+export class ApplicationInsights {
+    constructor(options: { config: ICompatibilityConfig }) {
+        dynamicProto(ApplicationInsights, this, (_self) => {
+            let _startup: IPromise<MicrosoftOpenTelemetryBrowser>;
+            let _resolveStartup: (handle?: MicrosoftOpenTelemetryBrowser) => void;
+            let _unloading: IPromise<ITelemetryUnloadState>;
+            let _queue: LogRecord[] = [];
+            let _logger: Logger;
+            let _pending = false;
+            let _starting = false;
+            let _active = false;
+            let _fullReported = false;
+            let _deadline = 0;
+            let _timer: ReturnType<typeof scheduleTimeout>;
+
+            function _completeStartup(handle?: MicrosoftOpenTelemetryBrowser) {
+                if (_resolveStartup) {
+                    const resolve = _resolveStartup;
+                    _resolveStartup = null;
+                    resolve(handle);
+                }
+            }
+
+            function _stop(waitForCleanup = false) {
+                _pending = _active = false;
+                _queue = [];
+                _logger = null;
+                if (!waitForCleanup) {
+                    _completeStartup();
+                    if (_timer) {
+                        _timer.cancel();
+                        _timer = null;
+                    }
+                }
+            }
+
+            function _expireStartup() {
+                if (_timer) {
+                    _stop();
+                    _warn(_unloading ? "Unload reached the startup deadline before cleanup completed." :
+                        "Telemetry startup failed or timed out; buffered items dropped.");
+                }
+            }
+
+            function _checkDeadline() {
+                if (utcNow() >= _deadline) {
+                    _expireStartup();
+                }
+            }
+
+            function _emit(record: LogRecord) {
+                try {
+                    if (_logger) {
+                        _logger.emit(record);
+                    }
+                } catch (e) {
+                    _warn("Telemetry delivery failed; item dropped.");
+                }
+            }
+
+            function _ready(): IPromise<MicrosoftOpenTelemetryBrowser> {
+                return _startup || createAsyncPromise<MicrosoftOpenTelemetryBrowser>((resolve) => resolve(undefined));
+            }
+
+            function _track(method: string, create: () => LogRecord) {
+                if (_unloading) {
+                    return;
+                }
+                if (!_startup) {
+                    _warn(method + " called before loadAppInsights(); item dropped.");
+                    return;
+                }
+                _checkDeadline();
+                if (!_pending && !_active) {
+                    return;
+                }
+                try {
+                    const timestamp = utcNow();
+                    const activeContext = context.active();
+                    const record = create();
+                    if (record) {
+                        record.timestamp = timestamp;
+                        record.context = activeContext;
+                        if (_active) {
+                            _emit(record);
+                        } else if (_queue.length < 100) {
+                            _queue.push(record);
+                        } else if (!_fullReported) {
+                            _fullReported = true;
+                            _warn("Telemetry startup queue full; dropping new items.");
+                        }
+                    }
+                } catch (e) {
+                    _warn(method + " received invalid telemetry; item dropped.");
+                }
+            }
+
+            _self.loadAppInsights = (legacyMode?: boolean, legacyLogger?: any, notificationManager?: any) => {
+                if (_unloading) {
+                    _warn("This client has been unloaded. Create a new client to restart telemetry.");
+                    return _self;
+                }
+                if (_startup) {
+                    return _self;
+                }
+                let config: ReturnType<typeof translateConfig>;
+                try {
+                    if (legacyMode || legacyLogger !== undefined || notificationManager !== undefined) {
+                        _warn("loadAppInsights options are unsupported. Call loadAppInsights() without arguments.");
+                    } else {
+                        // Snapshot destination and collection policy before accepting buffered telemetry.
+                        config = translateConfig(options && options.config, _warn);
+                    }
+                } catch (e) {
+                    _warn("Could not read configuration; telemetry is off.");
+                }
+                _pending = !!config;
+                if (_pending) {
+                    _deadline = utcNow() + 50000;
+                    _timer = scheduleTimeout(_expireStartup, 50000);
+                }
+                // Defer startup so immediate tracking calls can be buffered. The async helper also
+                // observes native distro promises without requiring native async/await in the facade.
+                // Readiness can settle at the deadline even if startup or its cleanup never completes.
+                _startup = createAsyncPromise<MicrosoftOpenTelemetryBrowser>((resolve) => {
+                    _resolveStartup = resolve;
+                });
+                const initialization = createAsyncPromise<void>((resolve) => resolve()).then(() => {
+                    _checkDeadline();
+                    if (!_pending) {
+                        return;
+                    }
+                    // This manual source installs no patches. Its provider belongs to this instance,
+                    // so another distro's global logger cannot receive, flush or unload our records.
+                    const source: BrowserInstrumentation = {
+                        getConfig: () => ({ enabled: true }),
+                        setTracerProvider: () => {},
+                        setLoggerProvider: (provider) => {
+                            if (_pending) {
+                                _logger = provider.getLogger("applicationinsights-browser-shim");
+                            }
+                        },
+                        enable: () => {},
+                        disable: () => {}
+                    };
+                    config.instrumentations = [source];
+                    _starting = true;
+                    return doAwait(useMicrosoftOpenTelemetry(config), (handle) => {
+                        _checkDeadline();
+                        if (_unloading || !_pending || !_logger) {
+                            _stop(true);
+                            return doAwait(handle.shutdown(), () => undefined);
+                        }
+                        _pending = false;
+                        _active = true;
+                        _completeStartup(handle);
+                        _timer.cancel();
+                        _timer = null;
+                        const buffered = _queue;
+                        _queue = [];
+                        arrForEach(buffered, _emit);
+                        return handle;
+                    });
+                });
+                doAwaitResponse(initialization, (response) => {
+                    _starting = false;
+                    if (response.rejected) {
+                        _stop();
+                        _warn(_unloading ? "Unload failed while waiting for browser distro startup or cleanup." :
+                            "Could not start telemetry. Check the connection string and browser distro initialization.");
+                    } else if (!response.value) {
+                        _stop();
+                    }
+                });
+                return _self;
+            };
+
+            _self.trackEvent = (event, customProperties) => {
+                _track("trackEvent", () => eventRecord(event, customProperties, _warn));
+            };
+            _self.trackTrace = (trace, customProperties) => {
+                _track("trackTrace", () => traceRecord(trace, customProperties, _warn));
+            };
+            _self.trackException = (exception, customProperties) => {
+                _track("trackException", () => exceptionRecord(exception, customProperties, _warn));
+            };
+            _self.trackPageView = () => {
+                _warn("trackPageView is unsupported. Use automatic page views in the native browser distro.");
+            };
+            _self.trackDependencyData = () => {
+                _warn("trackDependencyData is unsupported. Use fetch/XHR instrumentation or a CLIENT span in the native browser distro.");
+            };
+            _self.trackMetric = () => {
+                _warn("trackMetric is unsupported. The browser distro has no general metrics pipeline.");
+            };
+
+            _self.flush = (isAsync = true, callback?: () => void): any => {
+                const operation = doAwaitResponse(doAwait(_ready(), (handle) => {
+                    if (_unloading) {
+                        return doAwait(_unloading, () => undefined);
+                    }
+                    return handle && handle.forceFlush();
+                }), (response) => {
+                    if (response.rejected) {
+                        _warn("Flush failed. Check the Azure Monitor destination and network availability.");
+                    }
+                });
+                if (!isAsync) {
+                    _warn("Synchronous flush is unsupported; flushing asynchronously instead.");
+                }
+                if (callback || !isAsync) {
+                    _notify(operation, callback);
+                } else {
+                    return operation;
+                }
+            };
+
+            _self.unload = (isAsync = true, callback?: (state: ITelemetryUnloadState) => void, timeout?: number): any => {
+                if (!_unloading) {
+                    // Cancel queued telemetry now, but let in-flight initialization dispose its handle before readiness settles.
+                    _stop(_starting);
+                    _unloading = _ready().then((handle) => {
+                        return handle ? handle.shutdown().then(() => true) : false;
+                    }).then((complete): ITelemetryUnloadState => {
+                        return { reason: 50, isAsync: true, flushComplete: complete };
+                    }, (): ITelemetryUnloadState => {
+                        _warn("Unload failed. Check the Azure Monitor destination and network availability.");
+                        return { reason: 50, isAsync: true, flushComplete: false };
+                    });
+                }
+                if (!isAsync) {
+                    _warn("Synchronous unload is unsupported; unloading asynchronously instead.");
+                }
+                if (timeout !== undefined) {
+                    _warn("The unload timeout is unsupported; the distro controls shutdown deadlines.");
+                }
+                if (callback || !isAsync) {
+                    _notify(_unloading, callback);
+                } else {
+                    return _unloading;
+                }
+            };
+        });
+    }
+
+    /** Starts the manual-only pipeline once and returns immediately while calls are buffered. */
+    public loadAppInsights(legacyMode?: boolean, logger?: any, notificationManager?: any): ApplicationInsights {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+        return null;
+    }
+    /** Queues or emits a custom event, snapshotting its fields at the call site. */
+    public trackEvent(event: IEventTelemetry, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Queues or emits a trace with Application Insights severity mapping. */
+    public trackTrace(trace: ITraceTelemetry, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Queues or emits the exception's type, message and stack. */
+    public trackException(exception: IExceptionTelemetry | Error | string, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Unsupported; reports a diagnostic without emitting telemetry. */
+    public trackPageView(telemetry?: any, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Unsupported; reports a diagnostic without emitting telemetry. */
+    public trackDependencyData(telemetry: any): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Unsupported; reports a diagnostic without emitting telemetry. */
+    public trackMetric(telemetry: any, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Flushes asynchronously. A synchronous request warns and still completes asynchronously. */
+    public flush(isAsync?: true): IPromise<void>;
+    public flush(isAsync: boolean, callback: () => void): void;
+    public flush(isAsync: boolean): void | IPromise<void>;
+    public flush(isAsync?: boolean, callback?: () => void): void | IPromise<void> {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Stops this client, dropping pending records and waiting for startup cleanup up to the startup deadline. */
+    public unload(isAsync?: true): IPromise<ITelemetryUnloadState>;
+    public unload(isAsync: boolean, callback: (state: ITelemetryUnloadState) => void, timeout?: number): void;
+    public unload(isAsync: boolean, callback?: (state: ITelemetryUnloadState) => void, timeout?: number):
+        void | IPromise<ITelemetryUnloadState>;
+    public unload(isAsync?: boolean, callback?: (state: ITelemetryUnloadState) => void, timeout?: number):
+        void | IPromise<ITelemetryUnloadState> {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+}
