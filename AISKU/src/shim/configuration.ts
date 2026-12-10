@@ -48,10 +48,15 @@ function _hasSupportedIngestionEndpoint(connectionString: string): boolean {
         }
         endpoint = "https://" + (location ? location + "." : "") + "dc." + endpointSuffix;
     }
+    // URL parsers remove these characters, potentially changing the configured destination.
+    if (/[\t\r\n]/.test(endpoint)) {
+        return false;
+    }
     try {
         const url = new URL(endpoint);
-        return url.protocol === "https:" || (url.protocol === "http:" && (url.hostname === "localhost" ||
-            url.hostname === "localhost." || url.hostname === "[::1]" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(url.hostname)));
+        // Some browsers percent-encode spaces in a hostname instead of rejecting the URL.
+        return !/[\s%]/.test(url.hostname) && (url.protocol === "https:" || (url.protocol === "http:" && (url.hostname === "localhost" ||
+            url.hostname === "localhost." || url.hostname === "[::1]" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(url.hostname))));
     } catch (e) {
         return false;
     }

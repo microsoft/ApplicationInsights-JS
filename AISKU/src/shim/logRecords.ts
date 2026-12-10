@@ -133,8 +133,8 @@ export function exceptionRecord(telemetry: IExceptionTelemetry, custom: Properti
     if (hasId) {
         result.id = telemetry.id;
     }
-    const details = error as Error;
     const auto = error as IAutoExceptionTelemetry;
+    const details = (auto.error || error) as Error;
     result["exception.type"] = isString(auto.typeName) ? auto.typeName : isString(details.name) ? details.name : "Error";
     result["exception.message"] = error.message;
     const stack = auto.stackDetails;

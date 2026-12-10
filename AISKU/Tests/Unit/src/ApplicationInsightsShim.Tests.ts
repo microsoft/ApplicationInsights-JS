@@ -169,12 +169,19 @@ export class ApplicationInsightsShimTests extends AITestClass {
                 const warn = () => {};
                 arrForEach([
                     "", "/relative", "https://", "ftp://localhost", proxy, "http://localhost.invalid",
+                    "https://bad host", "https://bad%20host",
+                    "https://bad\thost", "https://bad\nhost", "https://bad\rhost",
                     "https://shim.invalid; InGeStIoNeNdPoInT = " + proxy
                 ], (endpoint) => {
                     const connectionString = key + ";IngestionEndpoint=" + endpoint;
                     Assert.equal(undefined, translateConfig({ connectionString }, warn), "unsupported explicit endpoint is rejected");
                 });
-                arrForEach([";EndpointSuffix=", ";EndpointSuffix=bad host", ";EndpointSuffix=applicationinsights.azure.cn;Location=bad location"], (fields) => {
+                arrForEach([
+                    ";EndpointSuffix=", ";EndpointSuffix=bad host", ";EndpointSuffix=bad%20host", ";EndpointSuffix=bad\thost",
+                    ";EndpointSuffix=applicationinsights.azure.cn;Location=bad location",
+                    ";EndpointSuffix=applicationinsights.azure.cn;Location=bad%20location",
+                    ";EndpointSuffix=applicationinsights.azure.cn;Location=bad\nlocation"
+                ], (fields) => {
                     Assert.equal(undefined, translateConfig({ connectionString: key + fields }, warn), "invalid suffix-derived destination is rejected");
                 });
                 arrForEach([";BadField", ";=value"], (fields) => {
