@@ -11,6 +11,7 @@ import { IDistributedTraceContext } from "../interfaces/ai/IDistributedTraceCont
 import { ITelemetryTrace } from "../interfaces/ai/context/ITelemetryTrace";
 import { RequestHeaders, eRequestHeaders } from "../telemetry/RequestResponseHeaders";
 import { dataSanitizeString } from "../telemetry/ai/Common/DataSanitizer";
+import { getLocation } from "./EnvUtils";
 import { urlParseFullHost, urlParseUrl } from "./UrlHelperFuncs";
 
 // listing only non-geo specific locations
@@ -34,6 +35,33 @@ export function correlationIdGetPrefix() {
     return _correlationIdPrefix;
 }
 
+function _resolveRelativeRequestHost(requestUrl: string): string {
+    // Do not resolve URLs that already declare an explicit scheme (e.g. https:///path or data:)
+    if (!/^\s*[a-z][a-z0-9+.-]*:/i.test(requestUrl)) {
+        const loc = getLocation(true);
+        const baseUrl = loc && loc.href;
+        if (baseUrl) {
+            if (typeof URL === "function") {
+                try {
+                    return new URL(requestUrl, baseUrl).host;
+                } catch (e) {
+                    return STR_EMPTY;
+                }
+            }
+
+            let resolvedUrl = baseUrl;
+            if (/^\s*\/[\/\\]/.test(requestUrl)) {
+                const protoMatch = baseUrl.match(/^\s*(\w+:\/\/)/);
+                resolvedUrl = protoMatch && protoMatch[1] + requestUrl.replace(/^\s*\/[\/\\]+/, STR_EMPTY);
+            }
+
+            return urlParseFullHost(resolvedUrl, true);
+        }
+    }
+
+    return STR_EMPTY;
+}
+
 /**
  * Checks if a request url is not on a excluded domain list and if it is safe to add correlation headers.
  * Headers are always included if the current domain matches the request domain. If they do not match (CORS),
@@ -54,12 +82,22 @@ export function correlationIdCanIncludeCorrelationHeader(config: ICorrelationCon
         }
     }
 
-    let requestHost = urlParseUrl(requestUrl).host.toLowerCase();
+    let requestHost = urlParseUrl(requestUrl).host || STR_EMPTY;
     if (requestHost && (strIndexOf(requestHost, ":443") !== -1 || strIndexOf(requestHost, ":80") !== -1)) {
         // [Bug #1260] IE can include the port even for http and https URLs so if present
         // try and parse it to remove if it matches the default protocol port
-        requestHost = (urlParseFullHost(requestUrl, true) || "").toLowerCase();
+        requestHost = urlParseFullHost(requestUrl, true) || STR_EMPTY;
     }
+
+    if (!requestHost) {
+        requestHost = _resolveRelativeRequestHost(requestUrl);
+    }
+
+    if (!requestHost) {
+        return false;
+    }
+
+    requestHost = requestHost.toLowerCase();
 
     if ((!config || !config.enableCorsCorrelation) && (requestHost && requestHost !== currentHost)) {
         return false;

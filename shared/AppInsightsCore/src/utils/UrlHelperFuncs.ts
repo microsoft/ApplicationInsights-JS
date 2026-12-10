@@ -68,7 +68,7 @@ export function urlGetCompleteUrl(method: string, absoluteUrl: string) {
 export function urlParseHost(url: string, inclPort?: boolean) {
     let fullHost = urlParseFullHost(url, inclPort) || STR_EMPTY;
     if (fullHost) {
-        const match = fullHost.match(/(www\d{0,5}\.)?([^\/:]{1,256})(:\d{1,20})?/i);
+        const match = fullHost.match(/^(www\d{0,5}\.)?(\[[^\]\/\?#\\]{1,256}\]|[^\[\]\/\?:#\\]{1,256})(:\d{1,20})?$/i);
         if (match != null && match.length > 3 && isString(match[2]) && match[2].length > 0) {
             return match[2] + (match[3] || STR_EMPTY);
         }
@@ -80,16 +80,14 @@ export function urlParseHost(url: string, inclPort?: boolean) {
 export function urlParseFullHost(url: string, inclPort?: boolean) {
     let result = null;
     if (url) {
-        const match = url.match(/(\w{1,150}):\/\/([^\/:]{1,256})(:\d{1,20})?/i);
+        const match = url.match(/^\s*(\w{1,150}):\/\/(?:[^\/\\\?#]*@)?(\[[^\]\/\\\?#]{1,256}\]|[^\[\]\/\\\?:#@]{1,256})(:\d{0,20})?(?=[\/\\\?#]|$)/i);
         if (match != null && match.length > 2 && isString(match[2]) && match[2].length > 0) {
             result = match[2] || STR_EMPTY;
             if (inclPort && match.length > 2) {
                 const protocol = (match[1] || STR_EMPTY).toLowerCase();
                 let port = match[3] || STR_EMPTY;
                 // IE includes the standard port so pass it off if it's the same as the protocol
-                if (protocol === "http" && port === ":80") {
-                    port = STR_EMPTY;
-                } else if (protocol === "https" && port === ":443") {
+                if (port === ":" || (protocol === "http" && port === ":80") || (protocol === "https" && port === ":443")) {
                     port = STR_EMPTY;
                 }
 
