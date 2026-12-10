@@ -1,6 +1,7 @@
 import dynamicProto from "@microsoft/dynamicproto-js";
 import { arrForEach, arrIndexOf } from "@microsoft/applicationinsights-core-js";
 import { ITimerHandler, scheduleTimeout } from "@nevware21/ts-utils";
+import { IDebugPluginStrings, defaultDebugPluginStrings } from "../localization/Strings";
 import { LogEntry } from "./LogEntry";
 import { FilterList } from "./filterList";
 import { copySelectedTree } from "./helpers";
@@ -11,7 +12,8 @@ export interface IDashboardConfig {
     trackers: string[];
     excludeKeys: string[],
     maxMessages: number,
-    includeFunctions: boolean
+    includeFunctions: boolean;
+    strings?: IDebugPluginStrings;
 }
 
 export class Dashboard {
@@ -33,6 +35,8 @@ export class Dashboard {
         let filterList: FilterList;
 
         let loggerEl: HTMLElement;
+        let updateLabels: () => void;
+        let strings = config.strings || defaultDebugPluginStrings;
 
         dynamicProto(Dashboard, this, (_self) => {
             let prefix = config.prefix;
@@ -54,12 +58,38 @@ export class Dashboard {
             rootEl.style.transition = ".2s top cubic-bezier(0.87, 0, 0.13, 1)";
 
             const logHeading = document.createElement("h1");
-            logHeading.textContent = "dashboard";
+            logHeading.textContent = strings.dashboard;
             logHeading.style.fontFamily = "monospace";
             logHeading.style.textAlign = "center";
             rootEl.appendChild(logHeading);
 
             _createLogger(rootEl, prefix, trackers);
+
+            _self.setStrings = (value) => {
+                let treeStringsChanged = false;
+                const treeKeys: (keyof IDebugPluginStrings)[] = [
+                    "config", "empty", "maxDepth", "circularValue", "circularNode", "object", "property",
+                    "arrayNode", "objectNode", "namedObjectNode", "valueNode", "seconds", "timestamp",
+                    "notification", "perfNotification"
+                ];
+                arrForEach(treeKeys, (key) => {
+                    treeStringsChanged = treeStringsChanged || strings[key] !== value[key];
+                });
+                strings = value;
+                logHeading.textContent = strings.dashboard;
+                updateLabels();
+                filterList.setStrings(strings);
+                if (treeStringsChanged) {
+                    arrForEach(msgTracker, (entry) => {
+                        const el = entry.getEl();
+                        if (el && el.parentElement) {
+                            el.parentElement.removeChild(el);
+                        }
+                        entry.setStrings(strings);
+                    });
+                    _self.render();
+                }
+            };
 
             _self.getElm = () => {
                 return rootEl;
@@ -84,9 +114,9 @@ export class Dashboard {
                 return trackers;
             };
 
-            _self.newLogEntry = (target: Object, tm: number, key?: string, level?: number, kind?: string, keep?: boolean) => {
+            _self.newLogEntry = (target: Object, tm: number, key?: string | (() => string), level?: number, kind?: string, keep?: boolean) => {
                 const _self = this;
-                msgTracker.push(new LogEntry(target, tm, key, level, kind, keep));
+                msgTracker.push(new LogEntry(target, tm, key, level, kind, keep, strings));
                 if (msgTracker.length > config.maxMessages) {
                     let lp = 0;
                     while (lp < msgTracker.length) {
@@ -186,7 +216,6 @@ export class Dashboard {
 
                 const textFilterInput = document.createElement("input");
                 textFilterInput.className = "text-filter-input";
-                textFilterInput.setAttribute("placeholder", "filter text");
                 textFilterInput.onchange = (evt: Event) => {
                     _self.setTextFilter(textFilterInput.value);
                 };
@@ -211,19 +240,17 @@ export class Dashboard {
                 controlDiv.appendChild(textFilterInput);
 
                 const copyButton = document.createElement("button");
-                copyButton.innerText = "copy current node";
                 copyButton.className = "btn-secondary";
                 copyButton.onclick = copySelectedTree;
                 copyButton.ontouchend = copySelectedTree;
         
                 let keyupTimer: ITimerHandler = null;
         
-                filterList = new FilterList(controlDiv, trackers.slice(0), () => _self.render());
+                filterList = new FilterList(controlDiv, trackers.slice(0), () => _self.render(), strings);
 
                 controlDiv.appendChild(copyButton);
 
                 const clearEventsBtn = document.createElement("button");
-                clearEventsBtn.innerText = "clear events";
                 clearEventsBtn.className = "btn-secondary";
                 clearEventsBtn.onclick = clearEvents;
                 clearEventsBtn.ontouchend = clearEvents;
@@ -232,18 +259,29 @@ export class Dashboard {
 
                 const closeEventsBtn = document.createElement("button");
                 closeEventsBtn.id = "close-dashboard";
-                closeEventsBtn.innerText = "close dashboard";
                 closeEventsBtn.className = "btn-primary";
                 closeEventsBtn.onclick = closeDashboard;
                 closeEventsBtn.ontouchend = closeDashboard;
         
                 controlDiv.appendChild(closeEventsBtn);
+
+                updateLabels = () => {
+                    textFilterInput.setAttribute("placeholder", strings.filterText);
+                    copyButton.innerText = strings.copyCurrentNode;
+                    clearEventsBtn.innerText = strings.clearEvents;
+                    closeEventsBtn.innerText = strings.closeDashboard;
+                };
+                updateLabels();
         
                 hostDiv.appendChild(controlDiv);
         
                 hostDiv.appendChild(loggerEl);
             }
         });
+    }
+
+    public setStrings(strings: IDebugPluginStrings) {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     public getElm(): HTMLElement {
@@ -270,7 +308,7 @@ export class Dashboard {
         return null;
     }
 
-    public newLogEntry(target: Object, tm: number, key?: string, level?: number, kind?: string, keep?: boolean) {
+    public newLogEntry(target: Object, tm: number, key?: string | (() => string), level?: number, kind?: string, keep?: boolean) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 
 import { scheduleTimeout } from "@nevware21/ts-utils";
+import { IDebugPluginStrings, defaultDebugPluginStrings, formatDebugPluginMessage } from "../localization/Strings";
 
 export class DebugBinParent {
     public showChildren: boolean = false;
@@ -13,7 +14,8 @@ export class DebugBinParent {
         private parent: HTMLDivElement,
         private children: Array<DebugBin | HTMLButtonElement>,
         bottomDistance: number,
-        prefix: string
+        prefix: string,
+        strings: IDebugPluginStrings = defaultDebugPluginStrings
     ) {
         const _self = this;
 
@@ -24,7 +26,7 @@ export class DebugBinParent {
 
         _self.elSpan = document.createElement("span");
         _self.elSpan.innerText = `${_self.value}`;
-        _self.elSpan.setAttribute("data-name", "AppInsights");
+        _self.setStrings(strings);
         _self.el.appendChild(_self.elSpan);
 
         _self.el.onclick = () => {
@@ -50,6 +52,10 @@ export class DebugBinParent {
         }
     }
 
+    public setStrings(strings: IDebugPluginStrings) {
+        this.elSpan.setAttribute("data-name", strings.appInsights);
+    }
+
     addChild(bin: DebugBin | HTMLButtonElement) {
         this.children.push(bin);
     }
@@ -59,6 +65,7 @@ export class DebugBinParent {
         btn.innerText = label;
         btn.onclick = handler;
         this.addChild(btn);
+        return btn;
     }
 
     increment() {
@@ -99,7 +106,8 @@ export class DebugBin {
         private value: number,
         private parent: DebugBinParent,
         bottomDistance: number,
-        backgroundColor?: string
+        backgroundColor?: string,
+        strings: IDebugPluginStrings = defaultDebugPluginStrings
     ) {
         const _self = this;
         parent.addChild(_self);
@@ -107,7 +115,7 @@ export class DebugBin {
         _self.el = document.createElement("div");
 
         _self.elName = document.createElement("span");
-        _self.elName.innerText = `${name}: `;
+        _self.setStrings(strings);
         _self.elName.className = "el-name";
         _self.el.appendChild(_self.elName);
 
@@ -123,5 +131,9 @@ export class DebugBin {
         _self.parent.increment();
         _self.elValue.className = "el-value incremented";
         scheduleTimeout(() => _self.elValue.className = "el-value", 1);
+    }
+
+    public setStrings(strings: IDebugPluginStrings) {
+        this.elName.innerText = formatDebugPluginMessage(strings.property, { key: this.name });
     }
 }

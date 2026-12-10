@@ -1,4 +1,7 @@
-import { isArray, isBoolean, isError, isNumber, isObject, isString, objToString } from "@microsoft/applicationinsights-core-js";
+import {
+    isArray, isBoolean, isError, isFunction, isNumber, isObject, isString, objToString
+} from "@microsoft/applicationinsights-core-js";
+import { IDebugPluginStrings, defaultDebugPluginStrings, formatDebugPluginMessage } from "../localization/Strings";
 import { MAX_DEPTH, formatLogElements, getTargetKeys, getTargetName, makeRegex, toggleClassName, traverseAndReplace } from "./helpers";
 
 export class LogEntry {
@@ -7,12 +10,20 @@ export class LogEntry {
     render: (searchText: string, excludeKeys: string[], includeFunctions: boolean) => HTMLElement;
     getEl: () => HTMLElement;
     getKind: () => string;
+    setStrings: (strings: IDebugPluginStrings) => void;
 
-    constructor(target: Object, tm: number, key?: string, level?: number, kind?: string, keep?: boolean) {
+    constructor(target: Object, tm: number, key?: string | (() => string), level?: number, kind?: string, keep?: boolean,
+        strings: IDebugPluginStrings = defaultDebugPluginStrings) {
         let _self = this;
         let searchContent: any = null;
         let lastTextFilter: string;
         let theEl: HTMLElement = null;
+
+        _self.setStrings = (value) => {
+            strings = value;
+            searchContent = null;
+            theEl = null;
+        };
 
         _self.isKeep = () => {
             return !!keep;
@@ -53,7 +64,7 @@ export class LogEntry {
         _self.isMatch = (textFilter: string, excludedKeys: string[], includeFunctions: boolean) => {
             let rg = makeRegex(textFilter);
             if (rg) {
-                if (_testValue(rg, key)) {
+                if (_testValue(rg, isFunction(key) ? key() : key)) {
                     return true;
                 }
 
@@ -63,7 +74,7 @@ export class LogEntry {
 
                 if (!searchContent) {
                     // Delaying creating the search optimization until needed -- for performance
-                    searchContent = traverseAndReplace(target, MAX_DEPTH, level, [], excludedKeys, includeFunctions);
+                    searchContent = traverseAndReplace(target, MAX_DEPTH, level, [], excludedKeys, includeFunctions, strings);
                 }
                 
                 return _testObj(rg, searchContent, excludedKeys, includeFunctions);
@@ -80,11 +91,14 @@ export class LogEntry {
                     ms = "0" + ms;
                 }
 
-                ms = ms.replace(/(.)(\d{3}){1}$/g, "$1.$2s")
+                ms = ms.replace(/^(\d+)(\d{3})$/, (match, seconds: string, fraction: string) => {
+                    return formatDebugPluginMessage(strings.seconds, { seconds: seconds + "." + fraction });
+                });
                 while (ms.length <= 9) {
                     ms = " " + ms;
                 }
-                theEl = formatLogElements(target, `[${ms}]`, key, level, textFilter, excludeKeys, [], includeFunctions).root;
+                theEl = formatLogElements(target, formatDebugPluginMessage(strings.timestamp, { time: ms }),
+                    isFunction(key) ? key() : key, level, textFilter, excludeKeys, [], includeFunctions, strings).root;
                 toggleClassName(theEl, " tree-root");
             }
 

@@ -1066,6 +1066,7 @@ module.exports = function (grunt) {
         grunt.registerTask("debugplugin", tsBuildActions("debugplugin"));
         grunt.registerTask("debugplugin-min", minTasks("debugplugin"));
         grunt.registerTask("debugplugin-restore", restoreTasks("debugplugin"));
+        grunt.registerTask("debugplugintests", tsTestActions("debugplugin"));
 
         grunt.registerTask("aichannel", tsBuildActions("aichannel"));
         grunt.registerTask("aichannel-min", minTasks("aichannel"));
