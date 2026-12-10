@@ -51,6 +51,7 @@ export class ApplicationInsights {
             let _queue: LogRecord[] = [];
             let _logger: Logger;
             let _pending = false;
+            let _starting = false;
             let _active = false;
             let _fullReported = false;
             let _deadline = 0;
@@ -64,21 +65,24 @@ export class ApplicationInsights {
                 }
             }
 
-            function _stop() {
+            function _stop(waitForCleanup = false) {
                 _pending = _active = false;
                 _queue = [];
                 _logger = null;
-                _completeStartup();
-                if (_timer) {
-                    _timer.cancel();
-                    _timer = null;
+                if (!waitForCleanup) {
+                    _completeStartup();
+                    if (_timer) {
+                        _timer.cancel();
+                        _timer = null;
+                    }
                 }
             }
 
             function _expireStartup() {
-                if (_pending) {
+                if (_timer) {
                     _stop();
-                    _warn("Telemetry startup failed or timed out; buffered items dropped.");
+                    _warn(_unloading ? "Unload reached the startup deadline before cleanup completed." :
+                        "Telemetry startup failed or timed out; buffered items dropped.");
                 }
             }
 
@@ -161,7 +165,7 @@ export class ApplicationInsights {
                 }
                 // Defer startup so immediate tracking calls can be buffered. The async helper also
                 // observes native distro promises without requiring native async/await in the facade.
-                // Readiness can settle on cancellation even if the underlying startup never completes.
+                // Readiness can settle at the deadline even if startup or its cleanup never completes.
                 _startup = createAsyncPromise<MicrosoftOpenTelemetryBrowser>((resolve) => {
                     _resolveStartup = resolve;
                 });
@@ -184,10 +188,11 @@ export class ApplicationInsights {
                         disable: () => {}
                     };
                     config.instrumentations = [source];
+                    _starting = true;
                     return doAwait(useMicrosoftOpenTelemetry(config), (handle) => {
                         _checkDeadline();
                         if (_unloading || !_pending || !_logger) {
-                            _stop();
+                            _stop(true);
                             return doAwait(handle.shutdown(), () => undefined);
                         }
                         _pending = false;
@@ -202,11 +207,13 @@ export class ApplicationInsights {
                     });
                 });
                 doAwaitResponse(initialization, (response) => {
+                    _starting = false;
                     if (response.rejected) {
                         _stop();
-                        _warn("Could not start telemetry. Check the connection string and browser distro initialization.");
-                    } else {
-                        _completeStartup(response.value);
+                        _warn(_unloading ? "Unload failed while waiting for browser distro startup or cleanup." :
+                            "Could not start telemetry. Check the connection string and browser distro initialization.");
+                    } else if (!response.value) {
+                        _stop();
                     }
                 });
                 return _self;
@@ -253,8 +260,9 @@ export class ApplicationInsights {
             };
 
             _self.unload = (isAsync = true, callback?: (state: ITelemetryUnloadState) => void, timeout?: number): any => {
-                _stop();
                 if (!_unloading) {
+                    // Cancel queued telemetry now, but let in-flight initialization dispose its handle before readiness settles.
+                    _stop(_starting);
                     _unloading = _ready().then((handle) => {
                         return handle ? handle.shutdown().then(() => true) : false;
                     }).then((complete): ITelemetryUnloadState => {
@@ -293,7 +301,7 @@ export class ApplicationInsights {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
     /** Queues or emits the exception's type, message and stack. */
-    public trackException(exception: IExceptionTelemetry, customProperties?: { [key: string]: any }): void {
+    public trackException(exception: IExceptionTelemetry | Error | string, customProperties?: { [key: string]: any }): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
     /** Unsupported; reports a diagnostic without emitting telemetry. */
@@ -315,7 +323,7 @@ export class ApplicationInsights {
     public flush(isAsync?: boolean, callback?: () => void): void | IPromise<void> {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
-    /** Permanently stops this client. Pending startup records are discarded; callbacks run asynchronously. */
+    /** Stops this client, dropping pending records and waiting for startup cleanup up to the startup deadline. */
     public unload(isAsync?: true): IPromise<ITelemetryUnloadState>;
     public unload(isAsync: boolean, callback: (state: ITelemetryUnloadState) => void, timeout?: number): void;
     public unload(isAsync: boolean, callback?: (state: ITelemetryUnloadState) => void, timeout?: number):

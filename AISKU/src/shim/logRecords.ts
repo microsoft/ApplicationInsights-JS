@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 
 import { IAutoExceptionTelemetry, IEventTelemetry, IExceptionTelemetry, ITraceTelemetry } from "@microsoft/applicationinsights-core-js";
-import { isNumber, isString, objCreate, objForEachKey, objHasOwn, strTrim } from "@nevware21/ts-utils";
+import { isError, isNumber, isString, objCreate, objForEachKey, objHasOwn, strIndexOf, strTrim } from "@nevware21/ts-utils";
 import { LogRecord } from "@opentelemetry/api-logs";
 
 type Properties = { [key: string]: any };
@@ -111,8 +111,13 @@ export function traceRecord(trace: ITraceTelemetry, custom: Properties, warn: Wa
     };
 }
 
-export function exceptionRecord(telemetry: IExceptionTelemetry, custom: Properties, warn: Warn): LogRecord {
-    const error = telemetry.exception || telemetry.error;
+export function exceptionRecord(input: IExceptionTelemetry | Error | string, custom: Properties, warn: Warn): LogRecord {
+    // The legacy formatter adds the type prefix only when the message does not already contain the type name.
+    const telemetry: IExceptionTelemetry = isString(input) ? {
+        exception: { name: "string", message: strIndexOf(input, "string") === -1 ? "string: " + input : input }
+    } : isError(input) ? { exception: input } : input;
+    const value = telemetry && (telemetry.exception || telemetry.error);
+    const error = isString(value) ? { name: "String", message: value } : value;
     if (!error || !isString(error.message)) {
         throw new TypeError("An exception is required.");
     }

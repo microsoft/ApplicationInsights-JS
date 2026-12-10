@@ -171,6 +171,8 @@ export class ApplicationInsightsShimTests extends AITestClass {
                     "", "/relative", "https://", "ftp://localhost", proxy, "http://localhost.invalid",
                     "https://bad host", "https://bad%20host",
                     "https://bad\thost", "https://bad\nhost", "https://bad\rhost",
+                    "https://shim.invalid/path?key=value", "https://shim.invalid/path#fragment",
+                    "https://shim.invalid/path?", "https://shim.invalid/path#",
                     "https://shim.invalid; InGeStIoNeNdPoInT = " + proxy
                 ], (endpoint) => {
                     const connectionString = key + ";IngestionEndpoint=" + endpoint;
@@ -180,7 +182,8 @@ export class ApplicationInsightsShimTests extends AITestClass {
                     ";EndpointSuffix=", ";EndpointSuffix=bad host", ";EndpointSuffix=bad%20host", ";EndpointSuffix=bad\thost",
                     ";EndpointSuffix=applicationinsights.azure.cn;Location=bad location",
                     ";EndpointSuffix=applicationinsights.azure.cn;Location=bad%20location",
-                    ";EndpointSuffix=applicationinsights.azure.cn;Location=bad\nlocation"
+                    ";EndpointSuffix=applicationinsights.azure.cn;Location=bad\nlocation",
+                    ";EndpointSuffix=applicationinsights.azure.cn?key=value"
                 ], (fields) => {
                     Assert.equal(undefined, translateConfig({ connectionString: key + fields }, warn), "invalid suffix-derived destination is rejected");
                 });
@@ -189,7 +192,7 @@ export class ApplicationInsightsShimTests extends AITestClass {
                     Assert.equal(undefined, translateConfig({ connectionString }, warn), "malformed pairs cannot bypass an explicit destination");
                 });
                 arrForEach([
-                    "", "; ;", ";EndpointSuffix=applicationinsights.azure.cn", ";IngestionEndpoint=https://shim.invalid/path?key=value",
+                    "", "; ;", ";EndpointSuffix=applicationinsights.azure.cn", ";IngestionEndpoint=https://shim.invalid/path%3Fkey%23tag",
                     "; InGeStIoNeNdPoInT = http://localhost:3000 ", ";IngestionEndpoint=http://localhost.:3000",
                     ";IngestionEndpoint=http://127.0.0.2:3000", ";IngestionEndpoint=http://[::1]:3000",
                     ";EndpointSuffix=bad host;IngestionEndpoint=https://shim.invalid",
@@ -199,9 +202,13 @@ export class ApplicationInsightsShimTests extends AITestClass {
                     const translated = translateConfig({ connectionString }, warn);
                     Assert.equal(connectionString, translated && translated.azureMonitor.connectionString, "supported destination is unchanged");
                 });
-                const client = this._client({ connectionString: key + ";IngestionEndpoint=" + proxy }).loadAppInsights();
-                client.trackEvent({ name: "must not fall back" });
-                return this._finish(client, () => {
+                const operations: IPromise<void>[] = [];
+                arrForEach([proxy, "https://shim.invalid/path?key=value", "https://shim.invalid/path#fragment"], (endpoint) => {
+                    const client = this._client({ connectionString: key + ";IngestionEndpoint=" + endpoint }).loadAppInsights();
+                    client.trackEvent({ name: "must not fall back" });
+                    operations.push(this._finish(client, () => {}));
+                });
+                return createAsyncAllPromise(operations).then(() => {
                     Assert.equal(0, this._requests.length, "neither the proxy nor the fallback destination receives a request");
                     const warnings = (console.warn as any).args.join(" ");
                     Assert.ok(warnings.indexOf("Invalid IngestionEndpoint") !== -1, "invalid destination is diagnosed");
@@ -288,6 +295,32 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
+            name: "Direct Error and string exceptions and wrapped strings retain legacy messages",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                const error = new Error("Wrapped String Exception");
+                client.trackException(error, { origin: "direct" });
+                client.trackException("Direct String Exception");
+                client.trackException({ exception: "String Exception" as any, severityLevel: 3 });
+                client.trackException("connection string failed");
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.equal(4, records.length, "all exception forms export");
+                    Assert.equal("ExceptionData", records[0].data.baseType, "direct Error is an exception");
+                    Assert.equal("Wrapped String Exception", records[0].data.baseData.exceptions[0].message, "direct Error message");
+                    Assert.equal(error.stack, records[0].data.baseData.exceptions[0].stack, "original Error stack");
+                    Assert.equal("direct", records[0].data.baseData.properties.origin, "custom property on direct Error");
+                    Assert.equal("ExceptionData", records[1].data.baseType, "direct string is an exception");
+                    Assert.equal("string: Direct String Exception", records[1].data.baseData.exceptions[0].message, "legacy string prefix");
+                    Assert.equal("String Exception", records[2].data.baseData.exceptions[0].message, "wrapped string has no prefix");
+                    Assert.equal(3, records[2].data.baseData.severityLevel, "wrapped string retains severity");
+                    Assert.equal("connection string failed", records[3].data.baseData.exceptions[0].message,
+                        "legacy formatting skips the prefix when the message contains the type name");
+                });
+            }
+        });
+
+        this.testCase({
             name: "Auto-exception type, stack and id survive translation through the real exporter",
             test: () => {
                 const client = this._client().loadAppInsights();
@@ -345,20 +378,35 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
-            name: "Unload during startup discards the queue and shuts down a late handle exactly once",
+            name: "Unload during startup waits for late shutdown and discards the queue",
+            useFakeTimers: true,
             test: () => {
                 const runtime = this._mockRuntime();
+                let finishShutdown: () => void;
+                const shutdown = createAsyncPromise<void>((resolve) => {
+                    finishShutdown = resolve;
+                });
+                runtime.handle.shutdown.returns(shutdown);
                 const client = this._client().loadAppInsights();
                 client.trackEvent({ name: "queued" });
-                return runtime.started.then(() => {
-                    const pending = client.unload();
-                    runtime.resolve(runtime.handle);
-                    return pending;
-                }).then(() => runtime.closed).then(() => {
-                    Assert.equal(0, runtime.logger.emit.callCount, "cancelled queue never drains");
-                    Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline disposed once");
-                    return client.unload();
-                }).then(() => Assert.equal(1, runtime.handle.shutdown.callCount, "repeated unload cannot shut down twice"));
+                let unloaded = false;
+                this.clock.tick(50);
+                const pending = client.unload();
+                pending.then(() => {
+                    unloaded = true;
+                });
+                Assert.strictEqual(pending, client.unload(), "unload shares the same promise");
+                this.clock.tick(50);
+                Assert.equal(false, unloaded, "waits for the in-flight handle");
+                runtime.resolve(runtime.handle);
+                this.clock.tick(50);
+                Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline shutdown starts once");
+                Assert.equal(false, unloaded, "waits for shutdown to finish");
+                finishShutdown();
+                this.clock.tick(50);
+                Assert.equal(true, unloaded, "unload finishes after shutdown");
+                Assert.equal(0, runtime.logger.emit.callCount, "cancelled queue never drains");
+                Assert.equal(1, runtime.handle.shutdown.callCount, "late pipeline is disposed only once");
             }
         });
 
@@ -426,20 +474,44 @@ export class ApplicationInsightsShimTests extends AITestClass {
                 client.flush(true, () => {
                     flushed = true;
                 });
-                this.clock.tick(50050);
-                Assert.equal(true, flushed, "deadline releases flush without waiting for distro startup");
+                this.clock.tick(50);
                 let unloaded = false;
                 client.unload(true, (state) => {
                     unloaded = true;
                     Assert.equal(false, state.flushComplete, "no active pipeline to flush");
                 });
-                this.clock.tick(50);
+                this.clock.tick(49900);
+                Assert.equal(false, unloaded, "unload waits until the original startup deadline");
+                this.clock.tick(100);
+                Assert.equal(true, flushed, "deadline releases flush without waiting for distro startup");
                 Assert.equal(true, unloaded, "deadline releases unload callback");
                 Assert.equal(0, runtime.handle.shutdown.callCount, "no handle arrived yet");
                 runtime.resolve(runtime.handle);
                 this.clock.tick(50);
                 Assert.equal(1, runtime.handle.shutdown.callCount, "late handle cleaned up despite settled readiness");
                 Assert.equal(0, runtime.logger.emit.callCount, "timed-out records remain dropped");
+            }
+        });
+
+        this.testCase({
+            name: "Late shutdown cannot extend the startup deadline for unload",
+            useFakeTimers: true,
+            test: () => {
+                const runtime = this._mockRuntime();
+                runtime.handle.shutdown.returns(createAsyncPromise<void>(() => {}));
+                const client = this._client().loadAppInsights();
+                this.clock.tick(50);
+                let unloaded = false;
+                client.unload(true, (state) => {
+                    unloaded = true;
+                    Assert.equal(false, state.flushComplete, "unfinished cleanup is not reported as flushed");
+                });
+                runtime.resolve(runtime.handle);
+                this.clock.tick(49900);
+                Assert.equal(1, runtime.handle.shutdown.callCount, "shutdown started");
+                Assert.equal(false, unloaded, "unload still waits before the deadline");
+                this.clock.tick(100);
+                Assert.equal(true, unloaded, "unload stops waiting at the original deadline");
             }
         });
 

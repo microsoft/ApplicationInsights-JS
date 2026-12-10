@@ -48,8 +48,8 @@ function _hasSupportedIngestionEndpoint(connectionString: string): boolean {
         }
         endpoint = "https://" + (location ? location + "." : "") + "dc." + endpointSuffix;
     }
-    // URL parsers remove these characters, potentially changing the configured destination.
-    if (/[\t\r\n]/.test(endpoint)) {
+    // URL parsers strip control whitespace, and the pinned exporter appends its path after any query or fragment.
+    if (/[\t\r\n?#]/.test(endpoint)) {
         return false;
     }
     try {
@@ -110,7 +110,7 @@ export function translateConfig(
     }
     if (!_hasSupportedIngestionEndpoint(connectionString)) {
         warn("Invalid IngestionEndpoint, EndpointSuffix, or connection string pair; telemetry is off. " +
-            "Use HTTPS, or HTTP only for localhost or a loopback IP address.");
+            "Use HTTPS, or HTTP only for localhost or a loopback IP address, without a query or fragment.");
         return;
     }
     if (flags[1] === false || flags[2] === false) {
