@@ -5,13 +5,14 @@ import dynamicProto from "@microsoft/dynamicproto-js";
 import {
     BaseTelemetryPlugin, IAppInsightsCore, IChannelControls, IConfiguration, IInstrumentCallDetails, IPerfEvent, IPlugin,
     IProcessTelemetryContext, ITelemetryItem, ITelemetryPluginChain, InstrumentFunc, InstrumentorHooksCallback, arrForEach, arrIndexOf,
-    dateNow, getDebugExt, isArray, isFunction, isUndefined, objForEachKey
+    cfgDfMerge, dateNow, getDebugExt, isArray, isFunction, isUndefined, objForEachKey, onConfigChange
 } from "@microsoft/applicationinsights-core-js";
 import { Dashboard } from "./components/Dashboard";
 import { DebugBin, DebugBinParent } from "./components/debugBins";
 import { getTargetName } from "./components/helpers";
 import { permStyle } from "./components/styleNodeSrc";
 import { IDebugPluginConfig } from "./interfaces/IDebugPluginConfig";
+import { defaultDebugPluginStrings, formatDebugPluginMessage, resolveDebugPluginStrings } from "./localization/Strings";
 
 interface IDebugConfig {
 
@@ -82,6 +83,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
     constructor() {
         super();
         let dashboard: Dashboard;
+        let strings = resolveDebugPluginStrings();
 
         /**
          * the style that will be permanently embedded in the webpage
@@ -124,6 +126,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                     const defaultConfig = getDefaultConfig();
                     const ctx = _self._getTelCtx();
                     const identifier = _self.identifier;
+                    const stringDefaults = { strings: cfgDfMerge(defaultDebugPluginStrings) };
                     objForEachKey(defaultConfig, (field, value) => {
                         _theConfig[field] = () => ctx.getConfig(identifier, field, value());
                     });
@@ -131,6 +134,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                     let foundTrackers: string[] = [];
                     trackers = _theConfig.trackers();
                     let prefix = _theConfig.cssPrefix();
+                    strings = resolveDebugPluginStrings(ctx.getExtCfg<IDebugPluginConfig>(identifier, stringDefaults).strings);
 
                     // 1. Listen to Notifications
                     if (!_theConfig.disableNotifications()) {
@@ -138,26 +142,29 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                         if (notifyMgr) {
                             notifyMgr.addNotificationListener({
                                 eventsSent: (events: ITelemetryItem[]) => {
-                                    dashboard.newLogEntry(events, dateNow() - startTime, "Notification:eventsSent", 0, "eventsSent");
+                                    dashboard.newLogEntry(events, dateNow() - startTime,
+                                        () => formatDebugPluginMessage(strings.notification, { name: "eventsSent" }), 0, "eventsSent");
                                 },
                                 eventsDiscarded: (events: ITelemetryItem[], reason: number) => {
                                     dashboard.newLogEntry({
                                         events,
                                         reason
-                                    }, dateNow() - startTime, "Notification:eventsDiscarded", 0, "eventsDiscarded");
+                                    }, dateNow() - startTime,
+                                    () => formatDebugPluginMessage(strings.notification, { name: "eventsDiscarded" }), 0, "eventsDiscarded");
     
                                 },
                                 eventsSendRequest: (sendReason: number, isAsync: boolean): void => {
                                     dashboard.newLogEntry({
                                         sendReason,
                                         isAsync
-                                    }, dateNow() - startTime, "Notification:eventsSendRequest", 0, "eventsSendRequest");
+                                    }, dateNow() - startTime,
+                                    () => formatDebugPluginMessage(strings.notification, { name: "eventsSendRequest" }), 0, "eventsSendRequest");
                                 },
                                 perfEvent: (perfEvent: IPerfEvent): void => {
-                                    let evtName = `Notification:perfEvent[${perfEvent.name}]`;
                                     dashboard.newLogEntry(
                                         perfEvent,
-                                        dateNow() - startTime, evtName, 0, "perfEvent");
+                                        dateNow() - startTime,
+                                        () => formatDebugPluginMessage(strings.perfNotification, { name: perfEvent.name }), 0, "perfEvent");
                                 }
                             });
 
@@ -241,16 +248,17 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                         trackers: foundTrackers,
                         excludeKeys: _theConfig.excludeKeys(),
                         maxMessages: _theConfig.maxMessages(),
-                        includeFunctions: _theConfig.showFunctions()
+                        includeFunctions: _theConfig.showFunctions(),
+                        strings
                     });
 
                     // 5. setup debugBin
                     const debugBinContainer = document.createElement("div");
                     debugBinContainer.className = `${prefix}-debug-bin-container`;
-                    debugBinParent = new DebugBinParent(debugBinContainer, [], 0, prefix);
+                    debugBinParent = new DebugBinParent(debugBinContainer, [], 0, prefix, strings);
 
                     arrForEach(foundTrackers, (tracker, idx) => {
-                        debugBins[tracker] = new DebugBin(tracker, 0, debugBinParent, (idx + 1) * 50);
+                        debugBins[tracker] = new DebugBin(tracker, 0, debugBinParent, (idx + 1) * 50, undefined, strings);
                     });
 
                     // 6. append permanent style
@@ -259,7 +267,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                     document.head.appendChild(permStyleEl);
 
                     // 7. add button to debugBinParent
-                    debugBinParent.addButton((evt: MouseEvent) => {
+                    const showDashboardButton = debugBinParent.addButton((evt: MouseEvent) => {
                         evt.stopPropagation();
 
                         if (dashboard.isDisplayed()) {
@@ -267,14 +275,22 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                         } else {
                             dashboard.show();
                         }
-                    }, "show dashboard");
+                    }, strings.showDashboard);
 
                     document.body.appendChild(
                         debugBinContainer
                     );
 
                     // 8. Log the config as "keep" so it won't be dropped or cleared
-                    dashboard.newLogEntry(config, 0, "config", 0, "config", true);
+                    dashboard.newLogEntry(config, 0, () => strings.config, 0, "config", true);
+
+                    _self._addHook(onConfigChange(config, () => {
+                        strings = resolveDebugPluginStrings(ctx.getExtCfg<IDebugPluginConfig>(identifier, stringDefaults).strings);
+                        dashboard.setStrings(strings);
+                        debugBinParent.setStrings(strings);
+                        showDashboardButton.innerText = strings.showDashboard;
+                        objForEachKey(debugBins, (name, bin) => bin.setStrings(strings));
+                    }));
                 }
             }
 
@@ -348,8 +364,8 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                     _logEntry(_createInstrumentObject(funcArgs, orgArgs), evtPrefix, funcArgs.name);
 
                     if (_theConfig.dumpToConsole() && console && console.log) {
-                        console.log(`[${evtPrefix}] preProcess - funcArgs: `, funcArgs);
-                        console.log(`[${evtPrefix}] preProcess - orgArgs: `, orgArgs);
+                        console.log(formatDebugPluginMessage(strings.preProcessArgs, { name: evtPrefix }), funcArgs);
+                        console.log(formatDebugPluginMessage(strings.preProcessOriginalArgs, { name: evtPrefix }), orgArgs);
                     }
                 }
             }
@@ -367,7 +383,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
                         _logEntry(_createInstrumentObject(funcArgs, orgArgs), evtPrefix, funcArgs.name);
 
                         if (_theConfig.dumpToConsole() && console && console.log) {
-                            console.log(`[${evtPrefix}] complete`);
+                            console.log(formatDebugPluginMessage(strings.complete, { name: evtPrefix }));
                         }
                     }
                 }
@@ -375,7 +391,7 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
 
             _self.processTelemetry = (event: ITelemetryItem, itemCtx?: IProcessTelemetryContext) => {
                 if (_theConfig.dumpToConsole() && console && console.log) {
-                    console.log(`[${_self.identifier}:processTelemetry] complete`);
+                    console.log(formatDebugPluginMessage(strings.complete, { name: _self.identifier + ":processTelemetry" }));
                 }
 
                 if (!debugBins["processTelemetry"] && _theConfig.logProcessTelemetry() === true) {
