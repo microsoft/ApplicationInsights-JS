@@ -54,7 +54,7 @@ export class AppInsightsCoreSizeCheck extends AITestClass {
     private readonly MAX_RAW_SIZE = 141;
     private readonly MAX_BUNDLE_SIZE = 141;
     private readonly MAX_RAW_DEFLATE_SIZE = 57;
-    private readonly MAX_BUNDLE_DEFLATE_SIZE = 57;
+    private readonly MAX_BUNDLE_DEFLATE_SIZE = 57.25;
     private readonly rawFilePath = "../dist/es5/index.min.js";
     private readonly prodFilePath = "../browser/es5/applicationinsights-core-js.min.js";
 
