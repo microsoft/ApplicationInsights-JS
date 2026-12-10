@@ -2,7 +2,7 @@
 
 > Note: ES3/IE8 compatibility will be removed in the future v3.x.x releases (scheduled for mid-late 2022), so if you need to retain ES3 compatibility you will need to remain on the 2.x.x versions of the SDK or your runtime will need install polyfill's to your ES3 environment before loading / initializing the SDK.
 
-## Unreleased Changes
+## 3.4.7 (December 10th, 2026)
 
 ### Significant Changes
 
@@ -26,7 +26,7 @@
 
 ### Bug Fixes
 
-- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. The `ai.location.country` tag name is unchanged.
+- Replaced flagged terminology in historical release notes and the `ContextTagKeys` documentation comments. Telemetry tag names are unchanged.
 - URL redaction now handles HTTP method-prefixed dependency names and literal spaces in query parameter values while preserving
   URL formatting and rejecting ambiguous whitespace outside those values. Long username/password credentials are also redacted.
   Fetch URL inputs retain endpoint exclusions, and dependency/page-view serialization respects the configured redaction mode.
