@@ -5,8 +5,7 @@ import type { IAjaxRecordInternal } from "./ajax";
 import {
     Extensions, IConfiguration, IDependencyTelemetry, IDiagnosticLogger, IDistributedTraceContext, arrForEach, dataSanitizeUrl,
     dateTimeUtilsDuration, fieldRedaction, isNullOrUndefined, isNumber, isString, msToTimeSpan, normalizeJsName, objForEachKey, objKeys,
-    urlGetAbsoluteUrl,
-    urlGetCompleteUrl
+    urlGetAbsoluteUrl, urlGetCompleteUrl
 } from "@microsoft/applicationinsights-core-js";
 import { mathRound } from "@nevware21/ts-utils";
 import { STR_DURATION, STR_PROPERTIES } from "./InternalConstants";
