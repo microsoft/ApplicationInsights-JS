@@ -164,23 +164,6 @@ function _parseCs(config: IConfiguration & IConfig, configCs: string | IPromise<
     });
 }
 
-/** @internal */
-export function _createSdkStatsCore(config: IConfiguration & IConfig, logger: IDiagnosticLogger): IAppInsightsCore | null {
-    try {
-        const statsCore = new AppInsightsCore();
-        statsCore.addTelemetryInitializer(_isInternalSdkStatsMetric);
-        // Restored envelopes bypass initializers, so never read the customer's session storage send buffer.
-        config.enableSessionStorageBuffer = false;
-        config.maxBatchInterval = 1;
-        statsCore.initialize(config, [new Sender()]);
-        return statsCore;
-    } catch (e) {
-        _throwInternal(logger, eLoggingSeverity.WARNING,
-            _eInternalMessageId.InternalSdkStatsManagerException, "Failed to create SDK Stats core");
-        return null;
-    }
-}
-
 function _initOTel(sku: AppInsightsSku, traceName: string, onEnd: (span: IReadableSpan) => void, onException?: (span: IReadableSpan, exception: any, time?: OTelTimeInput) => void): ICachedValue<IOTelApi> {
     let otelApi: ICachedValue<IOTelApi> = getDeferred(createOTelApi, [{
         host: sku
@@ -486,8 +469,21 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
                     // SDK Stats are sent. Opt-out via featureOptIn "sdkStats".
                     let statsMgr = createStatsMgr();
                     _core.setStatsMgr(statsMgr);
-                    _core.addUnloadHook(statsMgr.init<IConfiguration & IConfig>(_core,
-                        (statsConfig) => _createSdkStatsCore(statsConfig, _core.logger), STATS_SDK_FEATURE, _throttleMgr.useFeature));
+                    _core.addUnloadHook(statsMgr.init<IConfiguration & IConfig>(_core, (statsConfig: IConfiguration & IConfig) => {
+                        try {
+                            const statsCore = new AppInsightsCore();
+                            statsCore.addTelemetryInitializer(_isInternalSdkStatsMetric);
+                            // Restored envelopes bypass initializers, so never read the customer's session storage send buffer.
+                            statsConfig.enableSessionStorageBuffer = false;
+                            statsConfig.maxBatchInterval = 1;
+                            statsCore.initialize(statsConfig, [new Sender()]);
+                            return statsCore;
+                        } catch (e) {
+                            _throwInternal(_core.logger, eLoggingSeverity.WARNING,
+                                _eInternalMessageId.InternalSdkStatsManagerException, "Failed to create SDK Stats core");
+                            return null;
+                        }
+                    }, STATS_SDK_FEATURE, _throttleMgr.useFeature));
 
                     // Initialize the initial OTel API
                     _otelApi = _initOTel(_self, "aisku", _onEnd, _onException);

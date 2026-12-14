@@ -1,10 +1,10 @@
 import { ApplicationInsights, IConfig, IConfiguration } from '../../../src/applicationinsights-web';
 import { AITestClass, Assert } from '@microsoft/ai-test-framework';
 import {
-    _eInternalMessageId, createStatsMgr, EventDataType, ExceptionDataType, FeatureOptInMode, ISdkStatsNotifCbk, MetricDataType, onConfigChange,
-    RemoteDependencyDataType, STATS_SDK_FEATURE, ThrottleMgr
+    _eInternalMessageId, AppInsightsCore, EventDataType, ExceptionDataType, FeatureOptInMode, IAppInsightsCore, ISdkStatsNotifCbk,
+    MetricDataType, onConfigChange, RemoteDependencyDataType, STATS_SDK_FEATURE, ThrottleMgr
 } from '@microsoft/applicationinsights-core-js';
-import { _createSdkStatsCore, AppInsightsSku } from '../../../src/AISku';
+import { AppInsightsSku } from '../../../src/AISku';
 import { ICfgSyncMode } from '@microsoft/applicationinsights-cfgsync-js';
 
 const TestInstrumentationKey = 'b7170927-2d1c-44f1-acec-59f4e1751c11';
@@ -528,24 +528,29 @@ export class SdkStatsFeatureTests extends AITestClass {
                         iKey: "000e0000-e000-0000-a000-000000000000",
                         cfgUrl: "https://stats.example.com/cfg/v1.json",
                         overrideCfgFn: (_url, done) => done({ enabled: true, url: "stats.example.com" })
+                    },
+                    throttleMgrCfg: {
+                        [_eInternalMessageId.DefaultThrottleMsgKey]: { disabled: false },
+                        [STATS_SDK_FEATURE]: { limit: { samplingRate: 1000000 } }
                     }
                 });
                 ai.trackEvent({ name: "customer-event" });
                 ai.trackMetric({ name: "customer-metric", average: 2 });
 
-                const mgr = createStatsMgr();
-                ai.core.addUnloadHook(mgr.init(ai.core, (cfg) => {
-                    const statsCore = _createSdkStatsCore(cfg, ai.core.logger);
-                    [RemoteDependencyDataType, EventDataType, ExceptionDataType, "UnknownData"].forEach((baseType) => {
-                        statsCore.track({ name: "not-a-metric", baseType, baseData: {} });
-                    });
-                    statsCore.track({ name: "missing-type" });
-                    statsCore.track({ name: "custom", baseType: MetricDataType, baseData: { name: "custom", average: 123 } });
-                    statsCore.track({ name: "Exception_Count", baseType: MetricDataType, baseData: { name: "Exception_Count", average: 123 } });
-                    return statsCore;
-                }));
-                mgr.newInst({ cKey: TestInstrumentationKey, endpoint: customerEndpoint }).countException(customerEndpoint, "NetworkError");
+                const initialize = this.sandbox.spy(AppInsightsCore.prototype, "initialize");
+                const counters = ai.core.getSdkStats({ cKey: TestInstrumentationKey, endpoint: customerEndpoint });
+                counters.countException(customerEndpoint, "NetworkError");
                 this.clock.tick(1002);
+                Assert.equal(1, initialize.callCount, "The first collection should initialize the dedicated core");
+                const statsCore: IAppInsightsCore = initialize.firstCall.thisValue;
+                Assert.equal(endpoint, statsCore.config.endpointUrl, "The core created by the SKU should use the stats endpoint");
+                [RemoteDependencyDataType, EventDataType, ExceptionDataType, "UnknownData"].forEach((baseType) => {
+                    statsCore.track({ name: "not-a-metric", baseType, baseData: {} });
+                });
+                statsCore.track({ name: "missing-type" });
+                statsCore.track({ name: "custom", baseType: MetricDataType, baseData: { name: "custom", average: 123 } });
+                statsCore.track({ name: "Exception_Count", baseType: MetricDataType, baseData: { name: "Exception_Count", average: 123 } });
+                statsCore.flush();
 
                 const requests = this.activeXhrRequests;
                 Assert.equal(1, requests.length, "Only the stats sender should have flushed");
