@@ -45,7 +45,7 @@ export {
 export { IStatsEventData } from "./interfaces/ai/IStatsEventData";
 export { CreateStatsCoreFn, IStatsMgr } from "./interfaces/ai/IStatsMgr";
 export {
-    createStatsMgr, getStatsCfgUrl,
+    _isInternalSdkStatsMetric, createStatsMgr, getStatsCfgUrl,
     STATS_SDK_ONECOLLECTOR_PATH, STATS_SDK_FEATURE
 } from "./core/InternalSdkStats";
 export { createSdkStatsNotifCbk, ISdkStatsConfig, ISdkStatsNotifCbk } from "./core/SdkStatsNotificationCbk";

@@ -3,8 +3,8 @@
 
 import { doAwaitResponse } from "@nevware21/ts-async";
 import {
-    ITimerHandler, arrIndexOf, isNumber, isString, mathRandom, objCreate, objDefineProps, objForEachKey, scheduleTimeout, strEndsWith,
-    strLower, strStartsWith, strSubstring, utcNow
+    ITimerHandler, arrIndexOf, isNumber, isString, mathRandom, objCreate, objDefineProp, objDefineProps, objForEachKey, objHasOwn,
+    scheduleTimeout, strEndsWith, strLower, strStartsWith, strSubstring, utcNow
 } from "@nevware21/ts-utils";
 import { onConfigChange } from "../config/DynamicConfig";
 import { DEFAULT_BREEZE_PATH, DisabledPropertyName, SampleRate } from "../constants/Constants";
@@ -24,6 +24,7 @@ import { UseFeatureFn } from "../interfaces/ai/IThrottleMgr";
 import { IPayloadData } from "../interfaces/ai/IXHROverride";
 import { IConfigDefaults } from "../interfaces/config/IConfigDefaults";
 import { MetricDataType } from "../telemetry/ai/DataTypes";
+import { createUniqueNamespace } from "../utils/DataCacheHelper";
 import { getJSON, isFetchSupported, isXhrSupported } from "../utils/EnvUtils";
 import { getResponseText, isFeatureEnabled, openXhr } from "../utils/HelperFuncs";
 import { utlGetSessionStorage, utlSetSessionStorage } from "../utils/StorageHelperFuncs";
@@ -33,6 +34,16 @@ const STATS_COLLECTION_INTERVAL_SECONDS = 3600; // 1 hour
 const STATS_LANGUAGE = "JavaScript";
 const STATS_SAMPLING_PERCENTAGE = 100;
 const STATS_TYPE = "Browser";
+
+let _statsMetricKey: string;
+
+/**
+ * Returns true only for metric items created by the SDK Stats collector.
+ * @internal
+ */
+export function _isInternalSdkStatsMetric(item: ITelemetryItem): boolean {
+    return item.baseType === MetricDataType && !!_statsMetricKey && objHasOwn(item, _statsMetricKey);
+}
 
 /** Ingestion path for future 1DS (OneCollector) SDK Stats; the AI SKU uses {@link DEFAULT_BREEZE_PATH}. */
 export const STATS_SDK_ONECOLLECTOR_PATH = "/OneCollector/1.0";
@@ -392,6 +403,9 @@ function _createInternalSdkStats(
                 },
                 baseType: MetricDataType
             };
+            // Mark the original item, not its name or dimensions. The marker is not part of the wire payload.
+            _statsMetricKey = _statsMetricKey || createUniqueNamespace("sdkStatsMetric");
+            objDefineProp(internalSdkStatsEvent, _statsMetricKey, { value: true });
 
             // The destination iKey and (optional) SDK Stats ingestion endpoint are resolved and
             // stamped by the manager (see _track) based on the current (dynamic) configuration.

@@ -1,9 +1,10 @@
 import { ApplicationInsights, IConfig, IConfiguration } from '../../../src/applicationinsights-web';
 import { AITestClass, Assert } from '@microsoft/ai-test-framework';
 import {
-    _eInternalMessageId, FeatureOptInMode, ISdkStatsNotifCbk, onConfigChange, STATS_SDK_FEATURE, ThrottleMgr
+    _eInternalMessageId, createStatsMgr, EventDataType, ExceptionDataType, FeatureOptInMode, ISdkStatsNotifCbk, MetricDataType, onConfigChange,
+    RemoteDependencyDataType, STATS_SDK_FEATURE, ThrottleMgr
 } from '@microsoft/applicationinsights-core-js';
-import { AppInsightsSku } from '../../../src/AISku';
+import { _createSdkStatsCore, AppInsightsSku } from '../../../src/AISku';
 import { ICfgSyncMode } from '@microsoft/applicationinsights-cfgsync-js';
 
 const TestInstrumentationKey = 'b7170927-2d1c-44f1-acec-59f4e1751c11';
@@ -45,6 +46,7 @@ export class SdkStatsFeatureTests extends AITestClass {
         this._testSdkStatsDailyThrottle();
         this._testSdkStatsDynamicConfigChanges();
         this._testInternalSdkStatsDynamicConfigInitialization();
+        this._testInternalSdkStatsMetricsOnly();
         this._testSnippetSdkVersion();
     }
 
@@ -504,6 +506,67 @@ export class SdkStatsFeatureTests extends AITestClass {
                 this.clock.tick(1);
                 let reenabledStats = ai.core.getSdkStats(state);
                 Assert.ok(reenabledStats && reenabledStats.enabled, "Re-enabling the internal feature should initialize stats again");
+            }
+        });
+    }
+
+    private _testInternalSdkStatsMetricsOnly() {
+        this.testCase({
+            name: "SdkStatsFeature: the dedicated endpoint receives only SDK Stats metrics, not buffered customer telemetry",
+            useFakeTimers: true,
+            useFakeServer: true,
+            test: () => {
+                const customerEndpoint = "https://customer.example.com/v2/track";
+                const endpoint = "https://stats.example.com/v2/track";
+                this.hookSendBeacon(() => {});
+                this.hookFetch((resolve) => resolve(new Response("{}", { status: 200 })));
+                const send = this.sandbox.spy(XMLHttpRequest.prototype, "send");
+                const ai = this._createAi({
+                    userOverrideEndpointUrl: customerEndpoint,
+                    stats: {
+                        shrtInt: 1,
+                        iKey: "000e0000-e000-0000-a000-000000000000",
+                        cfgUrl: "https://stats.example.com/cfg/v1.json",
+                        overrideCfgFn: (_url, done) => done({ enabled: true, url: "stats.example.com" })
+                    }
+                });
+                ai.trackEvent({ name: "customer-event" });
+                ai.trackMetric({ name: "customer-metric", average: 2 });
+
+                const mgr = createStatsMgr();
+                ai.core.addUnloadHook(mgr.init(ai.core, (cfg) => {
+                    const statsCore = _createSdkStatsCore(cfg, ai.core.logger);
+                    [RemoteDependencyDataType, EventDataType, ExceptionDataType, "UnknownData"].forEach((baseType) => {
+                        statsCore.track({ name: "not-a-metric", baseType, baseData: {} });
+                    });
+                    statsCore.track({ name: "missing-type" });
+                    statsCore.track({ name: "custom", baseType: MetricDataType, baseData: { name: "custom", average: 123 } });
+                    statsCore.track({ name: "Exception_Count", baseType: MetricDataType, baseData: { name: "Exception_Count", average: 123 } });
+                    return statsCore;
+                }));
+                mgr.newInst({ cKey: TestInstrumentationKey, endpoint: customerEndpoint }).countException(customerEndpoint, "NetworkError");
+                this.clock.tick(1002);
+
+                const requests = this.activeXhrRequests;
+                Assert.equal(1, requests.length, "Only the stats sender should have flushed");
+                Assert.equal(endpoint, requests[0].url, "The metric should go to the dedicated endpoint");
+                const payload = JSON.parse(send.firstCall.args[0]);
+                Assert.deepEqual([MetricDataType], payload.map((item) => item.data.baseType),
+                    "The stats endpoint should receive exactly one metric and no other signals");
+                const metrics = payload.filter((item) => item.data.baseType === MetricDataType);
+                Assert.deepEqual([["Exception_Count", 1]], metrics.map((item) => {
+                    const metric = item.data.baseData.metrics[0];
+                    return [metric.name, metric.value];
+                }), "Only the collector's counter should be sent, even when another metric has the same name");
+                requests[0].respond(200, {}, "");
+
+                ai.flush();
+                const customerRequest = this.activeXhrRequests[1];
+                Assert.equal(customerEndpoint, customerRequest.url, "Customer telemetry should use the customer endpoint");
+                const customerPayload = JSON.parse(send.secondCall.args[0]);
+                Assert.deepEqual([EventDataType, MetricDataType], customerPayload.map((item) => item.data.baseType),
+                    "Both queued customer items should still be delivered");
+                customerRequest.respond(200, {}, "");
             }
         });
     }
