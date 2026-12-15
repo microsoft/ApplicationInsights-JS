@@ -52,6 +52,10 @@ interface IPostChannelBatchQueue {
     iKeyMap: { [iKey: string]: EventBatch };
 }
 
+function isOverrideFn(httpXHROverride: any) {
+    return httpXHROverride && httpXHROverride.sendPOST;
+}
+
 /**
  * The default settings for the config.
  * WE MUST include all defaults here to ensure that the config is created with all of the properties
@@ -93,10 +97,6 @@ const defaultPostChannelConfig: IConfigDefaults<IChannelConfiguration> = objDeep
     excludeCsMetaData: undefValue,
     requestLimit: {} as IRequestSizeLimit
 });
-
-function isOverrideFn(httpXHROverride: any) {
-    return httpXHROverride && httpXHROverride.sendPOST;
-}
 
 /**
  * Class that manages adding events to inbound queues and batching of events
