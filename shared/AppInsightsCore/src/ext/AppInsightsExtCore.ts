@@ -20,16 +20,6 @@ import { IConfigDefaults } from "../interfaces/config/IConfigDefaults";
 import { IExtendedConfiguration, IExtendedTelemetryItem, IPropertyStorageOverride } from "../interfaces/ext/DataModels";
 import { ExtFullVersionString, getTime, isLatency } from "./extUtils";
 
-/**
- * The default settings for the config.
- * WE MUST include all defaults here to ensure that the config is created with all of the properties
- * defined as dynamic.
- */
-const defaultConfig: IConfigDefaults<IExtendedConfiguration> = (/*#__PURE__*/ objDeepFreeze({
-    endpointUrl: STR_DEFAULT_ENDPOINT_URL,
-    propertyStorageOverride: { isVal: _chkPropOverride }
-}));
-
 /*#__NO_SIDE_EFFECTS__*/
 function _chkPropOverride(propertyStorageOverride: IPropertyStorageOverride) {
     // Validate property storage override
@@ -39,6 +29,16 @@ function _chkPropOverride(propertyStorageOverride: IPropertyStorageOverride) {
 
     return true;
 }
+
+/**
+ * The default settings for the config.
+ * WE MUST include all defaults here to ensure that the config is created with all of the properties
+ * defined as dynamic.
+ */
+const defaultConfig: IConfigDefaults<IExtendedConfiguration> = (/*#__PURE__*/ objDeepFreeze({
+    endpointUrl: STR_DEFAULT_ENDPOINT_URL,
+    propertyStorageOverride: { isVal: _chkPropOverride }
+}));
 
 /**
  * @group Classes
