@@ -14,8 +14,8 @@ import {
     IReadableSpan, IRequestHeaders, ISdkStatsNotifCbk, ISpanScope, ITelemetryContext as Common_ITelemetryContext,
     ITelemetryInitializerHandler, ITelemetryItem, ITelemetryPlugin, ITelemetryUnloadState, IThrottleInterval, IThrottleLimit,
     IThrottleMgrConfig, ITraceApi, ITraceProvider, ITraceTelemetry, IUnloadHook, OTelTimeInput, PropertiesPluginIdentifier,
-    STATS_SDK_FEATURE, ThrottleMgr, UnloadHandler, WatcherFunction, _eInternalMessageId, _throwInternal, addPageHideEventListener,
-    addPageUnloadEventListener, cfgDfMerge, cfgDfValidate, createDynamicConfig, createOTelApi, createProcessTelemetryContext,
+    STATS_SDK_FEATURE, ThrottleMgr, UnloadHandler, WatcherFunction, _eInternalMessageId, _isInternalSdkStatsMetric, _throwInternal,
+    addPageHideEventListener, addPageUnloadEventListener, cfgDfMerge, cfgDfValidate, createDynamicConfig, createOTelApi, createProcessTelemetryContext,
     createSdkStatsNotifCbk, createStatsMgr, createTraceProvider, createUniqueNamespace, doPerf, eLoggingSeverity, hasDocument, hasWindow,
     isArray, isFeatureEnabled, isFunction, isNullOrUndefined, isReactNative, isString, mergeEvtNamespace, onConfigChange,
     parseConnectionString, proxyAssign, proxyFunctions, removePageHideEventListener, removePageUnloadEventListener, useSpan
@@ -469,11 +469,14 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
                     // SDK Stats are sent. Opt-out via featureOptIn "sdkStats".
                     let statsMgr = createStatsMgr();
                     _core.setStatsMgr(statsMgr);
-                    _core.addUnloadHook(statsMgr.init<IConfiguration & IConfig>(_core, (statsConfig) => {
+                    _core.addUnloadHook(statsMgr.init<IConfiguration & IConfig>(_core, (statsConfig: IConfiguration & IConfig) => {
                         try {
-                            let statsCore = new AppInsightsCore();
-                            (statsConfig as IConfiguration & IConfig).maxBatchInterval = 1;
-                            statsCore.initialize(statsConfig as IConfiguration & IConfig, [new Sender()]);
+                            const statsCore = new AppInsightsCore();
+                            statsCore.addTelemetryInitializer(_isInternalSdkStatsMetric);
+                            // Restored envelopes bypass initializers, so never read the customer's session storage send buffer.
+                            statsConfig.enableSessionStorageBuffer = false;
+                            statsConfig.maxBatchInterval = 1;
+                            statsCore.initialize(statsConfig, [new Sender()]);
                             return statsCore;
                         } catch (e) {
                             _throwInternal(_core.logger, eLoggingSeverity.WARNING,

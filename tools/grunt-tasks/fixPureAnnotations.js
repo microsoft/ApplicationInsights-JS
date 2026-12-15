@@ -34,6 +34,8 @@
 module.exports = function (grunt) {
     "use strict";
 
+    var MagicString = require("magic-string");
+
     grunt.registerMultiTask("fix-pure", "Normalize PURE tree-shaking annotations in dist-es5 output", function () {
         var files = this.filesSrc;
         var done = this.async();
@@ -45,8 +47,13 @@ module.exports = function (grunt) {
         }
 
         // The shared helper is an ES module, so load it via dynamic import().
-        import("../pureAnnotations.mjs").then(function (mod) {
-            var canonicalizePureAnnotations = mod.canonicalizePureAnnotations;
+        Promise.all([
+            import("../pureAnnotations.mjs"),
+            import("../updateDistEsm/sourceMaps.mjs")
+        ]).then(function (modules) {
+            var canonicalizePureAnnotations = modules[0].canonicalizePureAnnotations;
+            var generateSourceMap = modules[1].generateSourceMap;
+            var readSourceMap = modules[1].readSourceMap;
             var filesChecked = 0;
             var filesChanged = 0;
 
@@ -56,7 +63,7 @@ module.exports = function (grunt) {
                         return;
                     }
 
-                    // Skip source map files - only the emitted JavaScript is rewritten.
+                    // Maps are updated alongside their JavaScript, not processed as inputs.
                     if (filepath.indexOf(".map") !== -1) {
                         return;
                     }
@@ -64,10 +71,14 @@ module.exports = function (grunt) {
                     filesChecked++;
 
                     var content = grunt.file.read(filepath);
-                    var normalized = canonicalizePureAnnotations(content);
+                    var theString = new MagicString(content);
+                    var normalized = canonicalizePureAnnotations(content, theString);
 
                     if (normalized !== content) {
+                        var mapFile = filepath + ".map";
+                        var map = generateSourceMap(theString, filepath, readSourceMap(mapFile));
                         grunt.file.write(filepath, normalized);
+                        grunt.file.write(mapFile, map);
                         filesChanged++;
                     }
                 });

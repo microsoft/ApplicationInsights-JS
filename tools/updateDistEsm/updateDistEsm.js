@@ -1,5 +1,6 @@
 import dynamicRemove from "@microsoft/dynamicproto-js/tools/rollup/dist/node/removedynamic";
 import MagicString from "magic-string";
+import { generateSourceMap, readSourceMap } from "./sourceMaps.mjs";
 
 const fs = require("fs");
 const globby = require("globby");
@@ -342,19 +343,15 @@ const updateDistEsmFiles = (
         theString.prepend(replaceBanner + "\n");
         src = replaceBanner + "\n" + src;
 
-        src = src.trim();
+        theString.trim();
+        src = theString.toString();
         if (orgSrc !== src) {
+            // Read and compose the compiler map before overwriting either output file.
+            var newMap = mapFile ? generateSourceMap(theString, inputFile, readSourceMap(mapFile)) : null;
             fs.writeFileSync(inputFile, src);
             if (mapFile) {
-                var newMap = theString.generateMap({
-                    source: inputFile.toString(),
-                    file: mapFile,
-                    includeContent: true,
-                    hires: false
-                });
-
                 console.log("Rewriting Map file - " + mapFile);
-                fs.writeFileSync(mapFile, newMap.toString());
+                fs.writeFileSync(mapFile, newMap);
             }
         }
     });

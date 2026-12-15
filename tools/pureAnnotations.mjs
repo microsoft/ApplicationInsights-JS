@@ -22,9 +22,10 @@ var PURE_COMMENT = /^\s*([#@])__PURE__\s*$/;
  * Removes PURE annotations that do not apply to a call or new expression and
  * canonicalizes valid annotations. Returns the (possibly unchanged) code.
  * @param {string} code
+ * @param {import("magic-string").default} [theString] Optional edit recorder for source maps.
  * @returns {string}
  */
-export function canonicalizePureAnnotations(code) {
+export function canonicalizePureAnnotations(code, theString) {
     if (code.indexOf("__PURE__") === -1) {
         return code;
     }
@@ -81,6 +82,9 @@ export function canonicalizePureAnnotations(code) {
 
     for (var lp = edits.length - 1; lp >= 0; lp--) {
         var edit = edits[lp];
+        if (theString) {
+            theString.overwrite(edit.start, edit.end, edit.replacement);
+        }
         code = code.substring(0, edit.start) + edit.replacement + code.substring(edit.end);
     }
 
