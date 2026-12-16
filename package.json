@@ -16,7 +16,7 @@
         "testx": "rush test --verbose",
         "test": "npm run test:pure-annotations && npm run test:source-maps && node common/scripts/install-run-rush.js test --verbose",
         "test:pure-annotations": "node tools/pureAnnotations.test.mjs",
-        "test:source-maps": "tsc -p tools/updateDistEsm && node tools/updateDistEsm/build/test-sourcemap.js",
+        "test:source-maps": "node common/scripts/install-run-rush.js rebuild --to @microsoft/applicationinsights-rollup-es5 && tsc -p tools/updateDistEsm && node tools/updateDistEsm/build/test-sourcemap.js",
         "mintest": "node common/scripts/install-run-rush.js mintest --verbose",
         "lint": "node common/scripts/install-run-rush.js lint --verbose",
         "lint-fix": "npm run ai-restore && grunt lint-fix",
