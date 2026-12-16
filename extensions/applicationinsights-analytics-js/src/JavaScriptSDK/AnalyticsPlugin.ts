@@ -51,6 +51,19 @@ function _getReason(error: any) {
 
 const MinMilliSeconds = 60000;
 
+function _chkConfigMilliseconds(value: number, defValue: number): number {
+    value = value || defValue;
+    if (value < MinMilliSeconds) {
+        value = MinMilliSeconds;
+    }
+
+    return +value;
+}
+
+function _chkSampling(value: number) {
+    return !isNaN(value) && value > 0 && value <= 100;
+}
+
 const defaultValues: IConfigDefaults<IAnalyticsConfig> = objDeepFreeze({
     callback: cfgDfMerge<IValueCallback>({
         pageName: cfgDfFunc()
@@ -73,19 +86,6 @@ const defaultValues: IConfigDefaults<IAnalyticsConfig> = objDeepFreeze({
     expCfg: cfgDfMerge<IExceptionConfig>({inclScripts: false, expLog: undefined, maxLogs: 50}),
     routeTraceStrategy: eRouteTraceStrategy.Server
 });
-
-function _chkConfigMilliseconds(value: number, defValue: number): number {
-    value = value || defValue;
-    if (value < MinMilliSeconds) {
-        value = MinMilliSeconds;
-    }
-
-    return +value;
-}
-
-function _chkSampling(value: number) {
-    return !isNaN(value) && value > 0 && value <= 100;
-}
 
 function _updateStorageUsage(extConfig: IAnalyticsConfig) {
     // Not resetting the storage usage as someone may have manually called utlDisableStorage, so this will only

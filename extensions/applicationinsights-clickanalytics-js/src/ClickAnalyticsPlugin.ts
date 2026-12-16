@@ -25,6 +25,10 @@ import { DomContentHandler } from "./handlers/DomContentHandler";
 
 export { BehaviorMapValidator, BehaviorValueValidator, BehaviorEnumValidator }
 
+function _dataPrefixChk(val: any) {
+    return val && val.indexOf(DEFAULT_DATA_PREFIX) === 0;
+}
+
 const defaultValues: IConfigDefaults<IClickAnalyticsConfiguration> = objDeepFreeze({
     autoCapture: true,
     callback: cfgDfMerge<IValueCallback, IClickAnalyticsConfiguration>({
@@ -56,10 +60,6 @@ const defaultValues: IConfigDefaults<IClickAnalyticsConfiguration> = objDeepFree
     trackElementTypes: cfgDfString("A,BUTTON,AREA,INPUT"),
     trackInputTypes: cfgDfString("BUTTON,CHECKBOX,RADIO,RESET,SUBMIT")
 });
-
-function _dataPrefixChk(val: any) {
-    return val && val.indexOf(DEFAULT_DATA_PREFIX) === 0;
-}
 
 export class ClickAnalyticsPlugin extends BaseTelemetryPlugin {
     public identifier: string = "ClickAnalyticsPlugin";

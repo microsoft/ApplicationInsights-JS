@@ -55,6 +55,10 @@ function isOverrideFn(httpXHROverride: any) {
     return httpXHROverride && httpXHROverride.sendPOST;
 }
 
+function _chkSampling(value: number) {
+    return !isNaN(value) && value > 0 && value <= 100;
+}
+
 
 const defaultAppInsightsChannelConfig: IConfigDefaults<ISenderConfig> = objDeepFreeze({
     // Use the default value (handles empty string in the configuration)
@@ -87,10 +91,6 @@ const defaultAppInsightsChannelConfig: IConfigDefaults<ISenderConfig> = objDeepF
 });
 
 const CrossOriginResourcePolicyHeader: string = "X-Set-Cross-Origin-Resource-Policy";
-
-function _chkSampling(value: number) {
-    return !isNaN(value) && value > 0 && value <= 100;
-}
 
 type EnvelopeCreator = (
     logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration) => IEnvelope;
