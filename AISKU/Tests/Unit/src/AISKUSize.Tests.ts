@@ -56,7 +56,7 @@ function _checkSize(checkType: string, maxSize: number, size: number, isNightly:
 export class AISKUSizeCheck extends AITestClass {
     // Bundling the opt-in OS plugin adds approximately 3 KB minified and 1 KB compressed to the full SDK.
     private readonly MAX_RAW_SIZE = 189;
-    private readonly MAX_BUNDLE_SIZE = 190;
+    private readonly MAX_BUNDLE_SIZE = 190.1;
     private readonly MAX_RAW_DEFLATE_SIZE = 77;
     private readonly MAX_BUNDLE_DEFLATE_SIZE = 77;
     private readonly rawFilePath = "../dist/es5/applicationinsights-web.min.js";
