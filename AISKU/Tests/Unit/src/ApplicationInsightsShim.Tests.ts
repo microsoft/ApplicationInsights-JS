@@ -208,6 +208,66 @@ export class ApplicationInsightsShimTests extends AITestClass {
             }
         });
 
+        arrForEach([true, false], (trackVisitTime) => {
+            this.testCase({
+                name: "SPA navigation exports a second page view with visit timing " + (trackVisitTime ? "enabled" : "omitted"),
+                timeout: 20000,
+                test: () => {
+                    const initialUrl = location.href;
+                    const state = history.state;
+                    const nextUrl = new URL(initialUrl);
+                    nextUrl.searchParams.set("shim-test-route", "next");
+                    const config = { connectionString: CONNECTION, enableAutoRouteTracking: true };
+                    const client = this._client(trackVisitTime ? { ...config, autoTrackPageVisitTime: true } : config).loadAppInsights();
+                    const pageViews = () => this._records().filter((record) => record.data.baseType === "PageViewData");
+                    const restoreHistory = () => {
+                        history.replaceState(state, "", initialUrl);
+                    };
+                    const cleanup = () => client.unload().then(restoreHistory, (error) => {
+                        restoreHistory();
+                        throw error;
+                    });
+
+                    return client.flush().then(() => {
+                        Assert.deepEqual([initialUrl], pageViews().map((record) => record.data.baseData.url), "initial page view exported");
+                        // replaceState exercises same-document navigation without leaving a history entry behind.
+                        history.replaceState(state, "", nextUrl.href);
+                        return createAsyncPromise<void>((resolve, reject) => {
+                            // The distro waits for paint and idle, with a 10-second cap for soft navigation.
+                            const deadline = Date.now() + 12000;
+                            function check() {
+                                client.flush().then(() => {
+                                    if (pageViews().some((record) => record.data.baseData.url === nextUrl.href)) {
+                                        resolve();
+                                    } else if (Date.now() >= deadline) {
+                                        reject(new Error("Timed out waiting for the SPA page view to export."));
+                                    } else {
+                                        setTimeout(check, 50);
+                                    }
+                                }).then(undefined, reject);
+                            }
+                            check();
+                        });
+                    }).then(() => {
+                        Assert.deepEqual([initialUrl, nextUrl.href], pageViews().map((record) => record.data.baseData.url),
+                            "the SPA navigation exported a distinct second page view");
+                        const visits = this._records().filter((record) => record.data.baseType === "MetricData" &&
+                            record.data.baseData.metrics.some((metric) => metric.name === "PageVisitTime"));
+                        Assert.equal(trackVisitTime ? 1 : 0, visits.length, "visit timing is opt-in");
+                        if (trackVisitTime && visits.length) {
+                            const data = visits[0].data.baseData;
+                            const metric = data.metrics.filter((item) => item.name === "PageVisitTime")[0];
+                            Assert.equal(initialUrl, data.properties.PageUrl, "visit duration belongs to the previous page");
+                            Assert.ok(typeof metric.value === "number" && isFinite(metric.value) && metric.value >= 0,
+                                "visit duration is a finite elapsed time");
+                        }
+                    }).then(cleanup, (error) => cleanup().then(() => {
+                        throw error;
+                    }));
+                }
+            });
+        });
+
         this.testCase({
             name: "Live sampling updates affect later events and invalid patches cannot partially apply",
             test: () => {
