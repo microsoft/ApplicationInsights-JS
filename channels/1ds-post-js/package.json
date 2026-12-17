@@ -10,7 +10,7 @@
         "clean": "git clean -xdf",
         "build": "npm run build:esm && npm run build:browser && npm run dtsgen && npm run sri",
         "build:esm": "grunt 1dsPostBuild",
-        "build:browser": "npx rollup -c rollup.config.js --bundleConfigAsCjs",
+        "build:browser": "rollup -c rollup.config.js --bundleConfigAsCjs",
         "rebuild": "npm run build",
         "ai-min": "grunt 1dsPost-min",
         "ai-restore": "grunt 1dsPost-restore",

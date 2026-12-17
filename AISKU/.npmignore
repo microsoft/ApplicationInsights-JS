@@ -19,3 +19,7 @@
 !dist/**
 !browser/**
 !types/**
+
+# The compatibility facade is internal until its opt-in entry point is approved.
+dist-es*/shim/**
+types/shim/**
