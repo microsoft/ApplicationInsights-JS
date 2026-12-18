@@ -12,7 +12,7 @@ By default, the JavaScript SDK adds W3C `traceparent` and legacy `Request-Id` he
 
 ### Send trace headers to another host
 
-Cross-host correlation is off by default. For a page at `app.example.com` that calls `api.example.com`, enable it and restrict it to trusted hosts. The `^` and `$` anchors match the entire host. Include the page's own host to keep tracing same-host requests.
+Cross-host correlation is off by default. For a page at `app.example.com` that calls `api.example.com`, enable it and restrict it to trusted hosts. The `^` and `$` anchors match the entire host. If the API uses a non-default port, include it in the pattern, for example `^api.example.com:8443$`. Include the page's own host to keep tracing same-host requests.
 
 ```javascript
 import { ApplicationInsights } from "@microsoft/applicationinsights-web";
