@@ -4,6 +4,10 @@
 
 ## Unreleased Changes
 
+### Significant Changes
+
+- [#2836](https://github.com/microsoft/ApplicationInsights-JS/pull/2836) Set `excludeNonPiiMetaData: true` on the 1DS POST channel to generate `ext.metadata` only for fields marked as PII. The default behavior is unchanged.
+
 ### Bug Fixes
 
 - Fixed SDK module loading with esbuild `keepNames: true` while preserving deeply frozen default configurations.
