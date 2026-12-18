@@ -28,9 +28,6 @@
     "devDependencies": {
         "typescript": "^4.9.3"
     },
-    "peerDependencies": {
-        "tslib": ">= 1.0.0"
-    },
     "dependencies": {
         "@microsoft/applicationinsights-core-js": "3.4.8",
         "@microsoft/applicationinsights-web": "3.4.8"
