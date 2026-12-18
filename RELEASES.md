@@ -6,10 +6,11 @@
 
 ### Significant Changes
 
-- [#2836](https://github.com/microsoft/ApplicationInsights-JS/pull/2836) Set `excludeNonPiiMetaData: true` on the 1DS POST channel to generate `ext.metadata` only for fields marked as PII. The default behavior is unchanged.
+- [#2836](https://github.com/microsoft/ApplicationInsights-JS/pull/2836) Set `excludeNonPiiMetaData: true` on the 1DS POST channel to generate `ext.metadata` only for fields marked as PII. This option is off by default.
 
 ### Bug Fixes
 
+- [#2836](https://github.com/microsoft/ApplicationInsights-JS/pull/2836) Fixed missing 1DS PII tags for `Pii_IPv6ScrubLastHextets` and `Pii_DropValue` and for events without an `ext` object.
 - Fixed SDK module loading with esbuild `keepNames: true` while preserving deeply frozen default configurations.
 - Removed the `tslib` peer dependency from the SDK packages. Applications no longer need to install `tslib` for the SDK.
 

@@ -616,6 +616,27 @@ export class SerializerTest extends AITestClass {
         });
 
         this.testCase({
+            name: "IPv6 scrub and drop-value fields retain their PII tags with default and PII-only metadata",
+            test: () => {
+                let event = {
+                    name: "pii",
+                    data: {
+                        address: { value: "2001:db8::1", kind: eValueKind.Pii_IPv6ScrubLastHextets },
+                        user: { detail: { value: "sample", kind: eValueKind.Pii_DropValue } }
+                    }
+                };
+
+                let piiOnly = new Serializer(null, null, false, false, null, false, { excludeNonPiiMetaData: true });
+                for (let serializer of [new Serializer(), piiOnly]) {
+                    let parsed = JSON.parse(serializer.getEventBlob(event));
+                    QUnit.assert.strictEqual(parsed.data.address, "2001:db8::1");
+                    QUnit.assert.strictEqual(parsed.data.user.detail, "sample");
+                    QUnit.assert.deepEqual(parsed.ext.metadata.f, { address: { t: 449 }, user: { f: { detail: { t: 481 } } } });
+                }
+            }
+        });
+
+        this.testCase({
             name: 'excluded metadata with event property with compoundKey support',
             test: () => {
                 let serializer = new Serializer(undefined, undefined, undefined, true, undefined, true);

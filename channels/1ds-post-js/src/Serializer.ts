@@ -321,19 +321,23 @@ export class Serializer {
                         // Assigning local var so usage in part b/c don't throw if there is no ext
                         let serializedExt = {};
 
+                        let eventExt = eventData[strExt];
                         let _addMetadataCallback: EventMetaDataCallback;
                         if (!_excludeCsMetaData) {
                             _addMetadataCallback = (pathKeys: string[], key: string, value: IEventProperty) => {
-                                if (!_excludeNonPiiMetaData || (value.kind > eValueKind.NotSet && value.kind <= eValueKind.Pii_DropValue)) {
+                                let isPii = value.kind > eValueKind.NotSet && value.kind <= eValueKind.Pii_DropValue;
+                                if (!_excludeNonPiiMetaData || isPii) {
                                     _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                    // Preserve PII tags even when the event did not supply Part A.
+                                    if (isPii && !eventExt && serializedExt[metadata]) {
+                                        serializedEvent[strExt] = serializedExt;
+                                    }
                                 }
                             };
                         }
 
                         // Part A
-                        let eventExt = eventData[strExt];
                         if (eventExt) {
-                            // Only assign ext if the event had one (There are tests covering this use case)
                             serializedEvent[strExt] = serializedExt;
                             objForEachKey(eventExt, (key, value) => {
                                 let data = serializedExt[key] = {};
@@ -353,10 +357,6 @@ export class Serializer {
 
                         // Part C
                         _processPathKeys(eventData.data, serializedData, strData, false, [], _addMetadataCallback);
-
-                        if (_excludeNonPiiMetaData && !eventExt && serializedExt[metadata]) {
-                            serializedEvent[strExt] = serializedExt;
-                        }
 
                         return JSON.stringify(serializedEvent);
                     }, () => ({ item: eventData }));
