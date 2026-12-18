@@ -329,6 +329,8 @@ appInsights.stopTrackEvent("event name", {
 
 ### OpenTelemetry Tracing API
 
+To correlate page views, browser requests and server operations without creating spans manually, see [Distributed tracing](docs/Dependency.md#distributed-tracing).
+
 The Application Insights JavaScript SDK includes an **OpenTelemetry-compatible tracing API** that allows you to use familiar OpenTelemetry patterns for distributed tracing while automatically sending telemetry to Azure Application Insights.
 
 **Key Features:**
