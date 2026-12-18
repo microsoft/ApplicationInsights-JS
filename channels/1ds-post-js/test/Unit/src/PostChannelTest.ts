@@ -2,7 +2,7 @@ import { AITestClass, PollingAssert, TestHelper } from "@microsoft/ai-test-frame
 import { 
     IExtendedConfiguration, EventLatency, ITelemetryItem, IExtendedTelemetryItem, SendRequestReason, EventSendType,
     isFetchSupported, objKeys, arrForEach, isBeaconsSupported, EventPersistence, isNullOrUndefined, IXHROverride,
-    IPayloadData
+    IPayloadData, eValueKind
 } from '@microsoft/applicationinsights-core-js';
 import { PostChannel } from '../../../src/PostChannel';
 import { IPostTransmissionTelemetryItem, IChannelConfiguration } from '../../../src/DataModels';
@@ -193,6 +193,7 @@ export class PostChannelTest extends AITestClass {
                     maxEvtPerBatch: 500,
                     addNoResponse: undefValue,
                     excludeCsMetaData: undefValue,
+                    excludeNonPiiMetaData: undefValue,
                     requestLimit: {}
                 };
                 let actaulConfig =  postChannel["_getDbgPlgTargets"]()[1];
@@ -3953,7 +3954,7 @@ export class PostChannelTest extends AITestClass {
         });
 
         this.testCase({
-            name: "Post Channel: check excludeCsMetaData",
+            name: "Post Channel: switch from default metadata to PII only and then disable all generated metadata",
             useFakeTimers: true,
             useFakeServer: true,
             test: () => {
@@ -3983,21 +3984,36 @@ export class PostChannelTest extends AITestClass {
                 QUnit.assert.equal(metaData.f.value5.t, 6, "value5 should be tagged as number");
                 QUnit.assert.equal(metaData.f.value1.a.t, 6, "value1 should be tagged as array of numbers");
 
+                core.config.extensionConfig[identifier].excludeNonPiiMetaData = true;
+                this.clock.tick(1);
+                let mixedEvent = TestHelper.mockEvent(EventPersistence.Normal);
+                mixedEvent.data.userId = { value: "test", kind: eValueKind.Pii_GenericData };
+                core.track(mixedEvent);
+                this.clock.tick(10001);
+
+                requests = this._getXhrRequests();
+                QUnit.assert.equal(requests.length, 2, "PII-only request should be sent");
+                requests[1].respond(200, {}, "response body");
+                evt = JSON.parse(requests[1]["requestBody"]);
+                QUnit.assert.deepEqual(evt.ext.metadata, { f: { userId: { t: 65 } } });
+                QUnit.assert.equal(evt.data.value5, 42, "untagged values should still be sent");
+
                 // Disable CsMetaData
                 core!.config!.extensionConfig![identifier].excludeCsMetaData = true;
                 // Let the dynamic config changes occur
                 this.clock.tick(1);
 
+                event2.data.userId = { value: "test", kind: eValueKind.Pii_GenericData };
                 core.track(event2);
                 this.clock.tick(10001);
 
                 requests = this._getXhrRequests();
-                QUnit.assert.equal(requests.length, 2, "request should be sent");
-                requests[1].respond(200, {}, "response body");
+                QUnit.assert.equal(requests.length, 3, "request should be sent");
+                requests[2].respond(200, {}, "response body");
 
-                QUnit.assert.equal(requests[1].method, "POST", "request method should be POST");
+                QUnit.assert.equal(requests[2].method, "POST", "request method should be POST");
 
-                evt = JSON.parse(requests[1]["requestBody"]);
+                evt = JSON.parse(requests[2]["requestBody"]);
                 QUnit.assert.equal(evt.name, event2.name, "request data should be set");
                 metaData = evt.ext.metadata;
                 QUnit.assert.equal(metaData, undefined, "metadata should be undefined");
