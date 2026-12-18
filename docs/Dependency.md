@@ -36,22 +36,22 @@ Configure the API's CORS policy to allow the page's origin. In the preflight res
 
 ### Start a new trace on SPA navigation
 
-Set `enableAutoRouteTracking: true` to start a new trace and track a page view when the route changes through `pushState`, `replaceState` or `popstate`. Leave it off (the default) if your router already tracks page views.
+Set `enableAutoRouteTracking: true` to generate a new trace ID on `pushState`, `replaceState` or `popstate`. Changing the trace ID doesn't clear an inherited server parent or trace flags. The SDK delays automatic page views by 500 ms by default, so rapid redirects can cause multiple page views to use the last route's URL and trace ID.
 
-Calling `trackPageView()` alone doesn't change the trace ID. For manual navigation, update the current context before tracking the page view or starting requests for the new route. The npm examples below use `@microsoft/applicationinsights-core-js` at the same version as `@microsoft/applicationinsights-web` (3.4.x).
+If your router tracks page views, leave `enableAutoRouteTracking` off (the default). Calling `trackPageView()` alone doesn't change the trace ID. To start an independent trace, call `onRouteChange` before starting requests for the new route. Use the same 3.4.x version of `@microsoft/applicationinsights-core-js` and `@microsoft/applicationinsights-web`.
 
 ```javascript
-import { generateW3CId } from "@microsoft/applicationinsights-core-js";
+import { createDistributedTraceContext } from "@microsoft/applicationinsights-core-js";
 
 function onRouteChange(routeName) {
-    const context = appInsights.getTraceCtx();
-    if (context) {
-        context.traceId = generateW3CId();
-        context.pageName = routeName;
-    }
-    appInsights.trackPageView({ name: routeName });
+    const context = createDistributedTraceContext();
+    context.pageName = routeName;
+    appInsights.setTraceCtx(context);
+    appInsights.trackPageView({ name: routeName, properties: { duration: 0 } });
 }
 ```
+
+Setting `duration: 0` records the page view immediately, before another route can change the trace context. It reports zero duration rather than measuring the route's load time.
 
 ### Continue the server request that rendered the page
 
