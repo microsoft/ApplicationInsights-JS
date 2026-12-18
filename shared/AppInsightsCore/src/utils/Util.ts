@@ -22,6 +22,13 @@ const _internalEndpoints: string[] = [
 
 let _correlationIdPrefix: string = "cid-v1:";
 
+function _createDomainRegex(domain: string): RegExp {
+    const pattern = domain.toLowerCase().replace(/\\/g, "\\\\").replace(/\./g, "\\.").replace(/\*/g, ".*");
+    // Match the domain itself or one of its subdomains, not a suffix of another
+    // label. Ports are handled separately because configured domains may include one.
+    return new RegExp(`^(?:.*\\.)?${pattern}(?::\\d+)?$`);
+}
+
 export function isInternalApplicationInsightsEndpoint(endpointUrl: string): boolean {
     return arrIndexOf(_internalEndpoints, endpointUrl.toLowerCase()) !== -1;
 }
@@ -67,10 +74,9 @@ export function correlationIdCanIncludeCorrelationHeader(config: ICorrelationCon
 
     const includedDomains = config && config.correlationHeaderDomains;
     if (includedDomains) {
-        let matchExists: boolean;
+        let matchExists = false;
         arrForEach(includedDomains, (domain) => {
-            const regex = new RegExp(domain.toLowerCase().replace(/\\/g, "\\\\").replace(/\./g, "\\.").replace(/\*/g, ".*"));
-            matchExists = matchExists || regex.test(requestHost);
+            matchExists = matchExists || _createDomainRegex(domain).test(requestHost);
         });
 
         if (!matchExists) {
@@ -84,8 +90,7 @@ export function correlationIdCanIncludeCorrelationHeader(config: ICorrelationCon
     }
 
     for (let i = 0; i < excludedDomains.length; i++) {
-        const regex = new RegExp(excludedDomains[i].toLowerCase().replace(/\\/g, "\\\\").replace(/\./g, "\\.").replace(/\*/g, ".*"));
-        if (regex.test(requestHost)) {
+        if (_createDomainRegex(excludedDomains[i]).test(requestHost)) {
             return false;
         }
     }
