@@ -28,7 +28,7 @@ appInsights.loadAppInsights();
 appInsights.trackPageView();
 ```
 
-Configure the API's CORS policy to allow the page's origin. In the preflight response, list `traceparent` and `Request-Id` in `Access-Control-Allow-Headers` for the default mode. Also allow `Request-Context` if the SDK has an `appId` and `tracestate` if you enable it. Check the outgoing request in your browser's Network tab.
+Configure the API's CORS policy to allow the page's origin. For the default mode, include `traceparent`, `Request-Id` and `Request-Context` in `Access-Control-Allow-Headers` from the start. Even if you don't configure an `appId`, the SDK can learn it from an ingestion response and start sending `Request-Context` on later requests. Also allow `tracestate` if you enable it. Check the outgoing request in your browser's Network tab.
 
 - `distributedTracingMode` defaults to `DistributedTracingModes.AI_AND_W3C`. Import `DistributedTracingModes` from `@microsoft/applicationinsights-web`. Use `W3C` for `traceparent` without `Request-Id`, or `AI` for `Request-Id` without `traceparent`. `W3C_TRACE` and `AI_AND_W3C_TRACE` also send `tracestate` when available.
 - `disableCorrelationHeaders: true` stops header injection without disabling dependency tracking. `correlationHeaderExcludedDomains` and `correlationHeaderExcludePatterns` exclude specific hosts or URLs.
