@@ -4,7 +4,82 @@ Dependencies Plugin for the Application Insights Javascript SDK
 
 ## Configuration
 
-[`ICorrelationConfig`](https://github.com/Microsoft/ApplicationInsights-JS/blob/main/shared/AppInsightsCommon/src/Interfaces/ICorrelationConfig.ts)
+[`ICorrelationConfig`](https://github.com/microsoft/ApplicationInsights-JS/blob/main/shared/AppInsightsCore/src/interfaces/ai/ICorrelationConfig.ts)
+
+## Distributed tracing
+
+By default, the JavaScript SDK adds W3C `traceparent` and legacy `Request-Id` headers to eligible `fetch` and `XMLHttpRequest` calls to the page's host. Each request shares the current trace ID but gets its own span ID. Instrument the receiving service to read `traceparent` and continue the trace.
+
+### Send trace headers to another host
+
+Cross-host correlation is off by default. For a page at `app.example.com` that calls `api.example.com`, enable it and restrict it to trusted hosts. The `^` and `$` anchors match the entire host. If the API uses a non-default port, include it in the pattern, for example `^api.example.com:8443$`. Include the page's own host to keep tracing same-host requests.
+
+```javascript
+import { ApplicationInsights } from "@microsoft/applicationinsights-web";
+
+const appInsights = new ApplicationInsights({
+    config: {
+        connectionString: "YOUR_CONNECTION_STRING",
+        enableCorsCorrelation: true,
+        correlationHeaderDomains: ["^app.example.com$", "^api.example.com$"]
+    }
+});
+appInsights.loadAppInsights();
+appInsights.trackPageView();
+```
+
+Configure the API's CORS policy to allow the page's origin. For the default mode, include `traceparent`, `Request-Id` and `Request-Context` in `Access-Control-Allow-Headers` from the start. Even if you don't configure an `appId`, the SDK can learn it from an ingestion response and start sending `Request-Context` on later requests. Also allow `tracestate` if you enable it. Check the outgoing request in your browser's Network tab.
+
+- `distributedTracingMode` defaults to `DistributedTracingModes.AI_AND_W3C`. Import `DistributedTracingModes` from `@microsoft/applicationinsights-web`. Use `W3C` for `traceparent` without `Request-Id`, or `AI` for `Request-Id` without `traceparent`. `W3C_TRACE` and `AI_AND_W3C_TRACE` also send `tracestate` when available.
+- `disableCorrelationHeaders: true` stops header injection without disabling dependency tracking. `correlationHeaderExcludedDomains` and `correlationHeaderExcludePatterns` exclude specific hosts or URLs.
+- Requests excluded from automatic tracking by `disableAjaxTracking`, `disableFetchTracking` or `excludeRequestFromAutoTrackingPatterns` don't get automatic trace headers. You don't need `enableRequestHeaderTracking` to send headers.
+
+### Start a new trace on SPA navigation
+
+Set `enableAutoRouteTracking: true` to generate a new trace ID on `pushState`, `replaceState` or `popstate`. Changing the trace ID doesn't clear an inherited server parent or trace flags. The SDK delays automatic page views by 500 ms by default, so rapid redirects can cause multiple page views to use the last route's URL and trace ID.
+
+If your router tracks page views, leave `enableAutoRouteTracking` off (the default). Calling `trackPageView()` alone doesn't change the trace ID. To start an independent trace, call `onRouteChange` before starting requests for the new route. Use the same 3.4.x version of `@microsoft/applicationinsights-core-js` and `@microsoft/applicationinsights-web`.
+
+```javascript
+import { createDistributedTraceContext } from "@microsoft/applicationinsights-core-js";
+
+function onRouteChange(routeName) {
+    const context = createDistributedTraceContext();
+    context.pageName = routeName;
+    appInsights.setTraceCtx(context);
+    appInsights.trackPageView({ name: routeName, properties: { duration: 0 } });
+}
+```
+
+Setting `duration: 0` records the page view immediately, before another route can change the trace context. It reports zero duration rather than measuring the route's load time.
+
+### Continue the server request that rendered the page
+
+Have the server generate a `traceparent` value from the active request's trace ID, server span ID and trace flags for **each HTML response**. Put it in the document head before the SDK loads, or send it as a `Server-Timing` metric. These examples show the same request. Don't reuse the value across requests or cache it in shared HTML.
+
+```html
+<meta name="traceparent" content="00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01">
+```
+
+```http
+Server-Timing: traceparent;desc="00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+```
+
+SDK 3.4.x automatically looks for a valid `traceparent` in the meta tag first, then in navigation timing. Without one, it generates a trace ID. `traceHdrMode` controls initial discovery, not outgoing headers: `3` (default) reads both `traceparent` and `tracestate`, `1` reads only `traceparent`, `2` reads only `tracestate` and `0` disables discovery.
+
+To opt in to `traceparent` manually instead, set `traceHdrMode: 0` in `config`. Run this code after `loadAppInsights()` but before the first `trackPageView()` or request. The W3C parent ID is the server's `spanId`. Copy the flags even when they're `0` (not sampled).
+
+```javascript
+import { findW3cTraceParent } from "@microsoft/applicationinsights-core-js";
+
+const parent = findW3cTraceParent();
+const context = appInsights.getTraceCtx();
+if (parent && context) {
+    context.traceId = parent.traceId;
+    context.spanId = parent.spanId;
+    context.traceFlags = parent.traceFlags;
+}
+```
 
 ## Functions
 
