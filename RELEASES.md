@@ -7,6 +7,7 @@
 ### Bug Fixes
 
 - Fixed SDK module loading with esbuild `keepNames: true` while preserving deeply frozen default configurations.
+- Removed the `tslib` peer dependency from the SDK packages. Applications no longer need to install `tslib` for the SDK.
 
 ## 3.4.8 (December 14th, 2026)
 
