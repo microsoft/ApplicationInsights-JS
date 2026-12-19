@@ -185,7 +185,7 @@ export function getCommonSchemaMetaData(value: string | boolean | number | strin
             if (kind === eValueKind.CustomerContent_GenericContent) {
                 // encode customer content. Value can only be string. bit 13-16 are for cc
                 encodedTypeValue = (1 << 13);
-            } else if (kind <= 13) {
+            } else if (kind <= eValueKind.Pii_DropValue) {
                 // encode PII. Value can only be string. bits 5-12 are for Pii
                 encodedTypeValue = (kind << 5);
             }
@@ -315,11 +315,8 @@ export let getTime = perfNow;
 
 export function isValueKind(value: number | undefined): boolean {
     // Always assume that it's a number (no type checking) for performance as this is used during the JSON serialization
-    if (value === eValueKind.NotSet || ((value > eValueKind.NotSet && value <= eValueKind.Pii_IPV4AddressLegacy) || value === eValueKind.CustomerContent_GenericContent)) {
-        return true;
-    }
-
-    return false;
+    return value === eValueKind.NotSet || (value > eValueKind.NotSet && value <= eValueKind.Pii_DropValue) ||
+        value === eValueKind.CustomerContent_GenericContent;
 }
 
 function isDataType(value: number): boolean {

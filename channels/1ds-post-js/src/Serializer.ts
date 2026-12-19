@@ -8,8 +8,8 @@
 import dynamicProto from "@microsoft/dynamicproto-js";
 import {
     EventSendType, FieldValueSanitizerFunc, FieldValueSanitizerType, IDiagnosticLogger, IEventProperty, IPerfManagerProvider, IValueSanitizer,
-    SendRequestReason, _eInternalMessageId, _throwInternal, arrIndexOf, doPerf, eLoggingSeverity, getCommonSchemaMetaData, getExceptionName,
-    getTenantId, isArray, isValueAssigned, objForEachKey, sanitizeProperty, strStartsWith
+    SendRequestReason, _eInternalMessageId, _throwInternal, arrIndexOf, doPerf, eLoggingSeverity, eValueKind, getCommonSchemaMetaData,
+    getExceptionName, getTenantId, isArray, isValueAssigned, objForEachKey, sanitizeProperty, strStartsWith
 } from "@microsoft/applicationinsights-core-js";
 import { IChannelConfiguration, IPostTransmissionTelemetryItem, IRequestSizeLimit } from "./DataModels";
 import { EventBatch } from "./EventBatch";
@@ -170,8 +170,8 @@ export class Serializer {
      * @param stringifyObjects - Should objects be stringified before being sent
      * @param enableCompoundKey - Should compound keys be enabled (defaults to false)
      * @param getEncodedTypeOverride - The callback to get the encoded type for a property defaults to ({@link getCommonSchemaMetaData }(...))
-     * @param excludeCsMetaData - (!DANGER!) Should metadata be populated when encoding the event blob (defaults to false) - PII data will NOT be tagged as PII for backend processing
-     * @param cfg channel cfg for setting request and record size limit
+     * @param excludeCsMetaData - Disable all generated metadata, including PII tags (defaults to false)
+     * @param cfg - Channel configuration for metadata filtering and request and record size limits
      * @param logger - The channel diagnostic logger for serialization failures
      */
     constructor(perfManager?: IPerfManagerProvider, valueSanitizer?: IValueSanitizer, stringifyObjects?: boolean, enableCompoundKey?: boolean,
@@ -184,6 +184,7 @@ export class Serializer {
         let _theSanitizer: IValueSanitizer = valueSanitizer;
         let _isReservedCache = {};
         let _excludeCsMetaData: boolean = !!excludeCsMetaData;
+        let _excludeNonPiiMetaData = cfg && cfg.excludeNonPiiMetaData === true;
         let _getEncodedType: SerializerGetEncodedType = getEncodedTypeOverride || getCommonSchemaMetaData;
         let _sizeCfg = _getSizeLimtCfg(cfg);
         let _requestSizeLimitBytes = _validateSizeLimit(_sizeCfg.requestLimit, RequestSizeLimitBytes, 0);
@@ -320,17 +321,34 @@ export class Serializer {
                         // Assigning local var so usage in part b/c don't throw if there is no ext
                         let serializedExt = {};
 
+                        let eventExt = eventData[strExt];
+                        let hasPii = false;
                         let _addMetadataCallback: EventMetaDataCallback;
                         if (!_excludeCsMetaData) {
-                            _addMetadataCallback = (pathKeys: string[], key: string, value: IEventProperty) => {
-                                _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
-                            };
+                            // Select once per event to keep PII checks out of the normal per-field path.
+                            if (_excludeNonPiiMetaData) {
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    if (_isPii(value.kind)) {
+                                        _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                    }
+                                };
+                            } else if (eventExt) {
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                };
+                            } else {
+                                // Without Part A, only a PII tag warrants adding an extension.
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                    if (!hasPii && value.kind) {
+                                        hasPii = _isPii(value.kind) && !!serializedExt[metadata];
+                                    }
+                                };
+                            }
                         }
 
                         // Part A
-                        let eventExt = eventData[strExt];
                         if (eventExt) {
-                            // Only assign ext if the event had one (There are tests covering this use case)
                             serializedEvent[strExt] = serializedExt;
                             objForEachKey(eventExt, (key, value) => {
                                 let data = serializedExt[key] = {};
@@ -350,6 +368,10 @@ export class Serializer {
 
                         // Part C
                         _processPathKeys(eventData.data, serializedData, strData, false, [], _addMetadataCallback);
+
+                        if (!eventExt && (_excludeNonPiiMetaData || hasPii) && serializedExt[metadata]) {
+                            serializedEvent[strExt] = serializedExt;
+                        }
 
                         return JSON.stringify(serializedEvent);
                     }, () => ({ item: eventData }));
@@ -525,6 +547,10 @@ export class Serializer {
         return null;
     }
 
+}
+
+function _isPii(kind: number): boolean {
+    return kind > eValueKind.NotSet && kind <= eValueKind.Pii_DropValue;
 }
 
 function _validateSizeLimit(cfgVal: number[], defaultVal: number, idx: number): number {

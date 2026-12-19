@@ -20,7 +20,7 @@ export class UtilsTest extends AITestClass {
             name: 'getCommonSchemaMetaData returns correct value for specified value kind',
             test: () => {
                 let valueKind = ValueKind.NotSet;
-                while (valueKind <= ValueKind.Pii_IPV4AddressLegacy) {
+                while (valueKind <= ValueKind.Pii_DropValue) {
                     QUnit.assert.equal(Utils.getCommonSchemaMetaData(123, valueKind), 6 | valueKind << 5, `${valueKind}`);
                     valueKind++;
                 }
