@@ -616,6 +616,25 @@ export class SerializerTest extends AITestClass {
         });
 
         this.testCase({
+            name: "Default metadata without ext keeps all tags only when the event contains PII",
+            test: () => {
+                let serializer = new Serializer();
+                let event = {
+                    name: "mixed",
+                    baseData: { count: 42 },
+                    data: { id: { value: "test", kind: eValueKind.Pii_GenericData }, duration: 10 }
+                };
+                let parsed = JSON.parse(serializer.getEventBlob(event));
+                QUnit.assert.deepEqual(parsed.ext.metadata.f, {
+                    baseData: { f: { count: { t: 6 } } }, id: { t: 65 }, duration: { t: 6 }
+                });
+
+                event.data.id.kind = eValueKind.CustomerContent_GenericContent;
+                QUnit.assert.strictEqual(JSON.parse(serializer.getEventBlob(event)).ext, undefined);
+            }
+        });
+
+        this.testCase({
             name: "IPv6 scrub and drop-value fields retain their PII tags with default and PII-only metadata",
             test: () => {
                 let event = {

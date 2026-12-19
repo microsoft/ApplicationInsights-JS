@@ -322,18 +322,29 @@ export class Serializer {
                         let serializedExt = {};
 
                         let eventExt = eventData[strExt];
+                        let hasPii = false;
                         let _addMetadataCallback: EventMetaDataCallback;
                         if (!_excludeCsMetaData) {
-                            _addMetadataCallback = (pathKeys: string[], key: string, value: IEventProperty) => {
-                                let isPii = value.kind > eValueKind.NotSet && value.kind <= eValueKind.Pii_DropValue;
-                                if (!_excludeNonPiiMetaData || isPii) {
-                                    _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
-                                    // Preserve PII tags even when the event did not supply Part A.
-                                    if (isPii && !eventExt && serializedExt[metadata]) {
-                                        serializedEvent[strExt] = serializedExt;
+                            // Select once per event to keep PII checks out of the normal per-field path.
+                            if (_excludeNonPiiMetaData) {
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    if (_isPii(value.kind)) {
+                                        _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
                                     }
-                                }
-                            };
+                                };
+                            } else if (eventExt) {
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                };
+                            } else {
+                                // Without Part A, only a PII tag warrants adding an extension.
+                                _addMetadataCallback = (pathKeys, key, value) => {
+                                    _addJSONPropertyMetaData(_getEncodedType, serializedExt, pathKeys, key, value);
+                                    if (!hasPii && value.kind) {
+                                        hasPii = _isPii(value.kind) && !!serializedExt[metadata];
+                                    }
+                                };
+                            }
                         }
 
                         // Part A
@@ -357,6 +368,10 @@ export class Serializer {
 
                         // Part C
                         _processPathKeys(eventData.data, serializedData, strData, false, [], _addMetadataCallback);
+
+                        if (!eventExt && (_excludeNonPiiMetaData || hasPii) && serializedExt[metadata]) {
+                            serializedEvent[strExt] = serializedExt;
+                        }
 
                         return JSON.stringify(serializedEvent);
                     }, () => ({ item: eventData }));
@@ -532,6 +547,10 @@ export class Serializer {
         return null;
     }
 
+}
+
+function _isPii(kind: number): boolean {
+    return kind > eValueKind.NotSet && kind <= eValueKind.Pii_DropValue;
 }
 
 function _validateSizeLimit(cfgVal: number[], defaultVal: number, idx: number): number {
