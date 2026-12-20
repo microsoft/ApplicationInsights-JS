@@ -10,7 +10,7 @@ import { IPromise, createAsyncPromise, doAwait, doAwaitResponse } from "@nevware
 import { arrForEach, scheduleTimeout, utcNow } from "@nevware21/ts-utils";
 import { context } from "@opentelemetry/api";
 import { LogRecord, Logger } from "@opentelemetry/api-logs";
-import { ICompatibilityConfig, translateConfig } from "./configuration";
+import { ICompatibilityConfig, ICompatibilityConfigUpdate, translateConfig, translateConfigUpdate } from "./configuration";
 import { eventRecord, exceptionRecord, traceRecord } from "./logRecords";
 
 function _warn(message: string): void {
@@ -38,7 +38,7 @@ function _notify<T>(operation: IPromise<T>, callback: (value: T) => void): void 
  * Internal, opt-in browser facade over the OpenTelemetry browser distro.
  * Not exported by the existing SDK entry points. Requires a modern browser supported by the distro;
  * ES5 compilation of this facade does not extend the runtime's browser support.
- * Configuration is captured at startup; runtime updates are not supported in this first surface.
+ * Startup settings are captured by loadAppInsights(); use updateCfg() to change sampling or unload beacon policy.
  * The pinned distro participates in global OpenTelemetry log routing. If the shim starts first,
  * it can receive unrelated global logs; do not use it alongside another global logging pipeline.
  */
@@ -238,6 +238,23 @@ export class ApplicationInsights {
                 _warn("trackMetric is unsupported. The browser distro has no general metrics pipeline.");
             };
 
+            _self.updateCfg = (patch) => {
+                try {
+                    const update = translateConfigUpdate(patch);
+                    return _ready().then((handle) => {
+                        if (!handle || _unloading) {
+                            throw new Error("Configuration updates require a running compatibility shim.");
+                        }
+                        return handle.updateCfg(update).then(() => undefined);
+                    });
+                } catch (e) {
+                    // Property access can throw application errors that contain sensitive values.
+                    return createAsyncPromise<void>((resolve, reject) => {
+                        reject(new TypeError("Invalid compatibility configuration update. Only sampling and unload beacon policy can change."));
+                    });
+                }
+            };
+
             _self.flush = (isAsync = true, callback?: () => void): any => {
                 const operation = doAwaitResponse(doAwait(_ready(), (handle) => {
                     if (_unloading) {
@@ -287,8 +304,18 @@ export class ApplicationInsights {
         });
     }
 
-    /** Starts the manual-only pipeline once and returns immediately while calls are buffered. */
+    /** Starts the configured pipeline once and returns immediately while manual calls are buffered. */
     public loadAppInsights(legacyMode?: boolean, logger?: any, notificationManager?: any): ApplicationInsights {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+        return null;
+    }
+
+    /**
+     * Merges sampling and unload beacon policy into a loaded client. Await before relying on the new policy.
+     * Omitted values are unchanged; explicit undefined resets a setting. Sampling is not retroactive.
+     * Rejects invalid or startup-only settings, or if the client is not running.
+     */
+    public updateCfg(patch: ICompatibilityConfigUpdate): IPromise<void> {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
