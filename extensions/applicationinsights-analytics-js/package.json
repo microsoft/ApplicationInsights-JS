@@ -62,9 +62,6 @@
         "eventemitter2": "6.4.9",
         "puppeteer": "^25.13.0"
     },
-    "peerDependencies": {
-        "tslib": ">= 1.0.0"
-    },
     "dependencies": {
         "@microsoft/dynamicproto-js": "^2.0.3",
         "@microsoft/applicationinsights-shims": "3.0.1",

@@ -72,9 +72,6 @@
         "eventemitter2": "6.4.9",
         "grunt-contrib-uglify": "^5.2.1"
     },
-    "peerDependencies": {
-        "tslib": ">= 1.0.0"
-    },
     "dependencies": {
         "@microsoft/dynamicproto-js": "^2.0.3",
         "@microsoft/applicationinsights-shims": "3.0.1",

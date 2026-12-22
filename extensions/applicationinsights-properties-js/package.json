@@ -60,9 +60,6 @@
         "puppeteer": "^25.13.0",
         "@nevware21/ts-async": ">= 0.5.5 < 0.6.0"
     },
-    "peerDependencies": {
-        "tslib": ">= 1.0.0"
-    },
     "dependencies": {
         "@microsoft/dynamicproto-js": "^2.0.3",
         "@microsoft/applicationinsights-shims": "3.0.1",
