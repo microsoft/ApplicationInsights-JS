@@ -184,6 +184,31 @@ export class UtilTests extends AITestClass {
         });
 
         this.testCase({
+            name: "CorrelationidHelper: domain matching should respect label boundaries",
+            test: () => {
+                const includedConfig = {
+                    enableCorsCorrelation: true,
+                    correlationHeaderDomains: ["day.example.com"]
+                } as ICorrelationConfig;
+
+                Assert.equal(true, correlationIdCanIncludeCorrelationHeader(includedConfig, "https://day.example.com", "example.com"));
+                Assert.equal(true, correlationIdCanIncludeCorrelationHeader(includedConfig, "https://api.day.example.com", "example.com"));
+                Assert.equal(false, correlationIdCanIncludeCorrelationHeader(includedConfig, "https://monday.example.com", "example.com"));
+                Assert.equal(false, correlationIdCanIncludeCorrelationHeader(includedConfig, "https://day.example.com.otherdomain.net", "example.com"));
+
+                const excludedConfig = {
+                    enableCorsCorrelation: true,
+                    correlationHeaderExcludedDomains: ["bar.net"]
+                } as ICorrelationConfig;
+
+                Assert.equal(false, correlationIdCanIncludeCorrelationHeader(excludedConfig, "https://bar.net", "example.com"));
+                Assert.equal(false, correlationIdCanIncludeCorrelationHeader(excludedConfig, "https://foo.bar.net", "example.com"));
+                Assert.equal(true, correlationIdCanIncludeCorrelationHeader(excludedConfig, "https://foobar.net", "example.com"));
+                Assert.equal(true, correlationIdCanIncludeCorrelationHeader(excludedConfig, "https://bar.net.otherdomain.net", "example.com"));
+            }
+        });
+
+        this.testCase({
             name: "CorrelationidHelper: canIncludeCorrelationHeader should follow excluded domains",
             test: () => {
                 const config = {
