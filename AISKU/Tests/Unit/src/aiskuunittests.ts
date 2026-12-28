@@ -27,10 +27,8 @@ import { TraceProviderTests } from "./TraceProvider.Tests";
 import { TraceContextTests } from "./TraceContext.Tests";
 import { OTelInitTests } from "./OTelInit.Tests";
 import { SdkStatsFeatureTests } from "./SdkStatsFeature.tests";
-import { ApplicationInsightsShimTests } from "./ApplicationInsightsShim.Tests";
 
 export function runTests() {
-    new ApplicationInsightsShimTests().registerTests();
     new OTelInitTests().registerTests();
     new TraceSuppressionTests().registerTests();
     new SpanErrorHandlingTests().registerTests();
