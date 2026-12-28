@@ -4,6 +4,14 @@
 
 ## Unreleased Changes
 
+### Significant Changes
+
+- The internal Application Insights shim accepts a legacy instrumentation key when no connection string is supplied. Set
+  `enableAutoRouteTracking: true` to collect both the initial page view and SPA navigation page views; add
+  `autoTrackPageVisitTime: true` to report the previous page's visit duration on navigation. Automatic collection is otherwise off.
+  The shim does not use cookies, persist telemetry, or add managed user or session IDs. Use `updateCfg()` after loading to change
+  `samplingPercentage` or `onunloadDisableBeacon`; other settings are startup-only.
+
 ### Bug Fixes
 
 - Fixed SDK module loading with esbuild `keepNames: true` while preserving deeply frozen default configurations.

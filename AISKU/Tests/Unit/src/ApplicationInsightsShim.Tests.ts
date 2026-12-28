@@ -87,6 +87,7 @@ export class ApplicationInsightsShimTests extends AITestClass {
             closed = resolve;
         });
         runtime.handle = {
+            updateCfg: this.sandbox.stub().callsFake(() => createAsyncResolvedPromise(undefined)),
             forceFlush: this.sandbox.stub().callsFake(() => createAsyncResolvedPromise(undefined)),
             shutdown: this.sandbox.stub().callsFake(() => {
                 closed();
@@ -131,25 +132,29 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
-            name: "Configuration is startup-only, manual-only and rejects unsupported settings without logging values",
+            name: "Collection defaults stay manual-only and unsupported settings fail closed without logging values",
             test: () => {
                 const warnings: string[] = [];
                 const warn = (message: string) => {
                     warnings.push(message);
                 };
                 const config = { connectionString: CONNECTION, isStorageUseDisabled: true, disableCookiesUsage: true };
-                const translated = translateConfig(config, warn);
+                const translated = translateConfig({ connectionString: CONNECTION }, warn);
                 Assert.deepEqual({ enabled: false }, translated.storage, "storage is off");
                 Assert.deepEqual({ enabled: false }, translated.userContext, "identity is off");
                 Assert.deepEqual({ enabled: false }, translated.session, "sessions are off");
                 Assert.deepEqual({ enabled: false }, translated.pageView, "page views are off");
                 Assert.deepEqual([], translated.spanProcessors, "trace collection is off");
+                Assert.equal(false, translateConfig(config, warn).storage.enabled, "legacy opt-outs also block storage");
                 config.connectionString = "changed";
                 Assert.equal(CONNECTION, translated.azureMonitor.connectionString, "translation snapshots configuration");
                 arrForEach([
                     null, [], {}, { connectionString: " " },
                     { connectionString: CONNECTION, disableTelemetry: true },
                     { connectionString: CONNECTION, disableCookiesUsage: "yes" },
+                    { connectionString: CONNECTION, cookieCfg: { enabled: false, domain: "not logged" } },
+                    { connectionString: CONNECTION, autoTrackPageVisitTime: true },
+                    { connectionString: CONNECTION, samplingPercentage: NaN },
                     { connectionString: CONNECTION, samplingPercentage: 50, secret: "not logged" }
                 ], (invalid) => {
                     Assert.equal(undefined, translateConfig(invalid as any, warn), "invalid or unsupported configuration is off");
@@ -158,6 +163,160 @@ export class ApplicationInsightsShimTests extends AITestClass {
                 const client = this._client({ connectionString: CONNECTION, disableTelemetry: true }).loadAppInsights();
                 client.trackEvent({ name: "not sent" });
                 return this._finish(client, () => Assert.equal(0, this._records().length, "disabled telemetry is never exported"));
+            }
+        });
+
+        this.testCase({
+            name: "Legacy key, route collection, cookie settings, sampling and beacon policy translate at startup",
+            test: () => {
+                const key = CONNECTION.split(";")[0];
+                const warn = () => {};
+                const config = {
+                    instrumentationKey: key.split("=")[1], enableAutoRouteTracking: true, autoTrackPageVisitTime: true,
+                    isCookieUseDisabled: true, cookieCfg: { enabled: false }, samplingPercentage: 0, onunloadDisableBeacon: true
+                };
+                const translated = translateConfig(config, warn);
+                Assert.deepEqual({ enabled: true, autoTrackPageVisitTime: true }, translated.pageView, "page views are explicitly opted in");
+                Assert.equal(false, translated.storage.enabled, "page visits cannot enable persistence");
+                Assert.equal(false, translated.userContext.enabled, "page views do not enable anonymous identity");
+                Assert.strictEqual(0, translated.samplingPercentage, "zero is preserved");
+                Assert.deepEqual({ connectionString: key, disableBeacon: true }, translated.azureMonitor, "legacy key and beacon policy map");
+                Assert.equal(CONNECTION, translateConfig({ ...config, connectionString: CONNECTION }, warn).azureMonitor.connectionString,
+                    "explicit connection string wins");
+                Assert.equal(undefined, translateConfig({ ...config, connectionString: "" }, warn), "invalid destination does not fall back");
+                Assert.equal(undefined, translateConfig({ instrumentationKey: key + ";Location=invalid" }, warn), "keys cannot inject fields");
+            }
+        });
+
+        this.testCase({
+            name: "Route tracking opts into page views without adding managed identity or sessions",
+            test: () => {
+                const client = this._client({
+                    connectionString: CONNECTION, enableAutoRouteTracking: true, isStorageUseDisabled: true, cookieCfg: { enabled: false }
+                }).loadAppInsights();
+                client.trackEvent({ name: "manual with route tracking" });
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.ok(records.some((record) => record.data.baseType === "PageViewData"), "the initial page view is collected");
+                    Assert.ok(records.some((record) => record.data.baseType === "EventData"), "manual records are still collected");
+                    arrForEach(records, (record) => {
+                        const tags = record.tags || {};
+                        Assert.equal(undefined, tags["ai.user.id"], "no managed user ID");
+                        Assert.equal(undefined, tags["ai.session.id"], "no managed session ID");
+                    });
+                });
+            }
+        });
+
+        arrForEach([true, false], (trackVisitTime) => {
+            this.testCase({
+                name: "SPA navigation exports a second page view with visit timing " + (trackVisitTime ? "enabled" : "omitted"),
+                timeout: 20000,
+                test: () => {
+                    const initialUrl = location.href;
+                    const state = history.state;
+                    const nextUrl = new URL(initialUrl);
+                    nextUrl.searchParams.set("shim-test-route", "next");
+                    const config = { connectionString: CONNECTION, enableAutoRouteTracking: true };
+                    const client = this._client(trackVisitTime ? { ...config, autoTrackPageVisitTime: true } : config).loadAppInsights();
+                    const pageViews = () => this._records().filter((record) => record.data.baseType === "PageViewData");
+                    const restoreHistory = () => {
+                        history.replaceState(state, "", initialUrl);
+                    };
+                    const cleanup = () => client.unload().then(restoreHistory, (error) => {
+                        restoreHistory();
+                        throw error;
+                    });
+
+                    return client.flush().then(() => {
+                        Assert.deepEqual([initialUrl], pageViews().map((record) => record.data.baseData.url), "initial page view exported");
+                        // replaceState exercises same-document navigation without leaving a history entry behind.
+                        history.replaceState(state, "", nextUrl.href);
+                        return createAsyncPromise<void>((resolve, reject) => {
+                            // The distro waits for paint and idle, with a 10-second cap for soft navigation.
+                            const deadline = Date.now() + 12000;
+                            function check() {
+                                client.flush().then(() => {
+                                    if (pageViews().some((record) => record.data.baseData.url === nextUrl.href)) {
+                                        resolve();
+                                    } else if (Date.now() >= deadline) {
+                                        reject(new Error("Timed out waiting for the SPA page view to export."));
+                                    } else {
+                                        setTimeout(check, 50);
+                                    }
+                                }).then(undefined, reject);
+                            }
+                            check();
+                        });
+                    }).then(() => {
+                        Assert.deepEqual([initialUrl, nextUrl.href], pageViews().map((record) => record.data.baseData.url),
+                            "the SPA navigation exported a distinct second page view");
+                        const visits = this._records().filter((record) => record.data.baseType === "MetricData" &&
+                            record.data.baseData.metrics.some((metric) => metric.name === "PageVisitTime"));
+                        Assert.equal(trackVisitTime ? 1 : 0, visits.length, "visit timing is opt-in");
+                        if (trackVisitTime && visits.length) {
+                            const data = visits[0].data.baseData;
+                            const metric = data.metrics.filter((item) => item.name === "PageVisitTime")[0];
+                            Assert.equal(initialUrl, data.properties.PageUrl, "visit duration belongs to the previous page");
+                            Assert.ok(typeof metric.value === "number" && isFinite(metric.value) && metric.value >= 0,
+                                "visit duration is a finite elapsed time");
+                        }
+                    }).then(cleanup, (error) => cleanup().then(() => {
+                        throw error;
+                    }));
+                }
+            });
+        });
+
+        this.testCase({
+            name: "Live sampling updates affect later events and invalid patches cannot partially apply",
+            test: () => {
+                const client = this._client({ connectionString: CONNECTION, samplingPercentage: 0 }).loadAppInsights();
+                client.trackEvent({ name: "startup sampled out" });
+                return client.flush().then(() => {
+                    Assert.equal(0, this._records().length, "startup sampling was applied");
+                    return client.updateCfg({ samplingPercentage: 100, isStorageUseDisabled: false } as any);
+                }).then(() => {
+                    Assert.ok(false, "startup-only update must reject");
+                }, () => {
+                    client.trackEvent({ name: "still sampled out" });
+                    return client.flush();
+                }).then(() => {
+                    Assert.equal(0, this._records().length, "rejected patch did not change sampling");
+                    return client.updateCfg({ samplingPercentage: undefined });
+                }).then(() => {
+                    client.trackEvent({ name: "after reset" });
+                    return this._finish(client, () => {
+                        const records = this._records();
+                        Assert.equal(1, records.length, "only the record after resetting sampling was sent");
+                        Assert.equal("after reset", records[0].data.baseData.name, "sampling reset restored collection");
+                    });
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Runtime beacon updates snapshot the patch during startup and reject after unload",
+            test: () => {
+                const runtime = this._mockRuntime();
+                const client = this._client().loadAppInsights();
+                const patch = { onunloadDisableBeacon: true };
+                const update = client.updateCfg(patch);
+                patch.onunloadDisableBeacon = false;
+                return runtime.started.then(() => {
+                    Assert.equal(0, runtime.handle.updateCfg.callCount, "waits for the handle");
+                    runtime.resolve(runtime.handle);
+                    return update;
+                }).then(() => {
+                    Assert.deepEqual({ onunloadDisableBeacon: true }, runtime.handle.updateCfg.firstCall.args[0], "captured the patch");
+                    return client.unload();
+                }).then(() => {
+                    return client.updateCfg({ onunloadDisableBeacon: false }).then(() => {
+                        Assert.ok(false, "unloaded client must reject");
+                    }, () => {
+                        Assert.equal(1, runtime.handle.updateCfg.callCount, "unloaded client never delegates");
+                    });
+                });
             }
         });
 
