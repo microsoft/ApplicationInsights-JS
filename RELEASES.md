@@ -4,14 +4,6 @@
 
 ## Unreleased Changes
 
-### Significant Changes
-
-- The internal Application Insights shim accepts a legacy instrumentation key when no connection string is supplied. Set
-  `enableAutoRouteTracking: true` to collect both the initial page view and SPA navigation page views; add
-  `autoTrackPageVisitTime: true` to report the previous page's visit duration on navigation. Automatic collection is otherwise off.
-  The shim does not use cookies, persist telemetry, or add managed user or session IDs. Use `updateCfg()` after loading to change
-  `samplingPercentage` or `onunloadDisableBeacon`; other settings are startup-only.
-
 ### Bug Fixes
 
 - Fixed SDK module loading with esbuild `keepNames: true` while preserving deeply frozen default configurations.
@@ -30,9 +22,6 @@
 
 ### Significant Changes
 
-- Added the internal foundation for an Application Insights compatibility shim backed by the OpenTelemetry browser distro,
-  covering manual events, traces, exceptions, and lifecycle handling. It is not publicly exported or included in npm packages;
-  existing SDK entry points and CDN behavior are unchanged.
 - The debug plugin now supports localization through `extensionConfig.DebugPlugin.strings`, including runtime updates.
   UI messages use a shared English resource table and named placeholders; omitted overrides retain the English defaults.
 - The full web SDK now bundles optional OS detection. Opt in with `extensionConfig.OsPlugin.enabled: true`; no separate package or
