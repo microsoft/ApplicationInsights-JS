@@ -7,7 +7,7 @@ import {
 } from "@microsoft/applicationinsights-core-js";
 import { BrowserInstrumentation, MicrosoftOpenTelemetryBrowser, useMicrosoftOpenTelemetry } from "@microsoft/opentelemetry-browser";
 import { IPromise, createAsyncPromise, doAwait, doAwaitResponse } from "@nevware21/ts-async";
-import { arrForEach, scheduleTimeout, utcNow } from "@nevware21/ts-utils";
+import { arrForEach, isString, objCreate, scheduleTimeout, strTrim, utcNow } from "@nevware21/ts-utils";
 import { context } from "@opentelemetry/api";
 import { LogRecord, Logger } from "@opentelemetry/api-logs";
 import { ICompatibilityConfig, ICompatibilityConfigUpdate, translateConfig, translateConfigUpdate } from "./configuration";
@@ -49,6 +49,8 @@ export class ApplicationInsights {
             let _resolveStartup: (handle?: MicrosoftOpenTelemetryBrowser) => void;
             let _unloading: IPromise<ITelemetryUnloadState>;
             let _queue: LogRecord[] = [];
+            let _eventStarts: { [name: string]: number } = objCreate(null);
+            let _eventStartCount = 0;
             let _logger: Logger;
             let _pending = false;
             let _starting = false;
@@ -68,6 +70,8 @@ export class ApplicationInsights {
             function _stop(waitForCleanup = false) {
                 _pending = _active = false;
                 _queue = [];
+                _eventStarts = objCreate(null);
+                _eventStartCount = 0;
                 _logger = null;
                 if (!waitForCleanup) {
                     _completeStartup();
@@ -222,6 +226,48 @@ export class ApplicationInsights {
             _self.trackEvent = (event, customProperties) => {
                 _track("trackEvent", () => eventRecord(event, customProperties, _warn));
             };
+            _self.startTrackEvent = (name) => {
+                if (_unloading) {
+                    return;
+                }
+                if (!_startup) {
+                    _warn("startTrackEvent called before loadAppInsights(); timer dropped.");
+                    return;
+                }
+                _checkDeadline();
+                if (!_pending && !_active) {
+                    return;
+                }
+                if (!isString(name) || !strTrim(name)) {
+                    _warn("startTrackEvent requires a non-empty event name.");
+                    return;
+                }
+                if (_eventStarts[name] !== undefined) {
+                    _warn("startTrackEvent was called twice for the same event; restarting its timer.");
+                } else if (_eventStartCount >= 100) {
+                    _warn("Too many pending event timers; new timer dropped.");
+                    return;
+                } else {
+                    _eventStartCount++;
+                }
+                _eventStarts[name] = utcNow();
+            };
+            _self.stopTrackEvent = (name, properties, measurements) => {
+                _track("stopTrackEvent", () => {
+                    const started = isString(name) ? _eventStarts[name] : undefined;
+                    if (started === undefined) {
+                        _warn("stopTrackEvent was called without a matching start; item dropped.");
+                        return;
+                    }
+                    delete _eventStarts[name];
+                    _eventStartCount--;
+                    const record = eventRecord({ name, properties, measurements }, undefined, _warn);
+                    if (record) {
+                        record.attributes.duration = String(Math.max(0, utcNow() - started));
+                    }
+                    return record;
+                });
+            };
             _self.trackTrace = (trace, customProperties) => {
                 _track("trackTrace", () => traceRecord(trace, customProperties, _warn));
             };
@@ -321,6 +367,14 @@ export class ApplicationInsights {
     }
     /** Queues or emits a custom event, snapshotting its fields at the call site. */
     public trackEvent(event: IEventTelemetry, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Starts or restarts an instance-local timer after loading. Omitted or empty names are ignored. */
+    public startTrackEvent(name?: string): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Emits a custom event with the elapsed milliseconds in its legacy duration property. */
+    public stopTrackEvent(name: string, properties?: { [key: string]: string }, measurements?: { [key: string]: number }): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
     /** Queues or emits a trace with Application Insights severity mapping. */

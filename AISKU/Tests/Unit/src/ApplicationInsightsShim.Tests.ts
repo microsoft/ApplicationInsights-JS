@@ -132,6 +132,91 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
+            name: "Timed events export the elapsed milliseconds as a legacy property and consume the timer",
+            test: () => {
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const client = this._client();
+                client.startTrackEvent("before load");
+                client.loadAppInsights();
+                client.stopTrackEvent("before load");
+                client.startTrackEvent(" ");
+                client.startTrackEvent("__proto__");
+                now += 10;
+                client.startTrackEvent("__proto__");
+                now += 25;
+                const properties = { label: "original", duration: "ignored" };
+                client.stopTrackEvent("__proto__", properties, { count: 2, duration: 999 });
+                client.stopTrackEvent("__proto__");
+                Assert.equal("ignored", properties.duration, "caller properties were not mutated");
+                properties.label = "mutated after stopping";
+
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.equal(1, records.length, "only the completed timer exported an event");
+                    const warnings = (console.warn as any).args.map((args) => args[0]).join(" ");
+                    Assert.ok(warnings.indexOf("before loadAppInsights") !== -1, "pre-load calls warn");
+                    Assert.ok(warnings.indexOf("requires a non-empty event name") !== -1, "invalid names warn");
+                    Assert.ok(warnings.indexOf("restarting its timer") !== -1, "duplicate starts warn");
+                    Assert.ok(warnings.indexOf("without a matching start") !== -1, "unmatched stops warn");
+                    const data = records[0].data.baseData;
+                    Assert.equal("EventData", records[0].data.baseType, "timed events export as custom events");
+                    Assert.equal("__proto__", data.name, "event names do not collide with timer store properties");
+                    Assert.deepEqual({ label: "original", duration: "25" }, data.properties, "elapsed duration is a string property");
+                    Assert.deepEqual({ count: 2 }, data.measurements, "other measurements are preserved");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Event timers are bounded and free a slot when stopped",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                for (let index = 0; index < 100; index++) {
+                    client.startTrackEvent("pending-" + index);
+                }
+                client.startTrackEvent("overflow");
+                client.stopTrackEvent("pending-0");
+                client.stopTrackEvent("overflow");
+                client.startTrackEvent("reused slot");
+                client.stopTrackEvent("reused slot");
+                return this._finish(client, () => {
+                    Assert.deepEqual(["pending-0", "reused slot"], this._records().map((record) => record.data.baseData.name),
+                        "overflow timer did not start and a completed timer freed capacity");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Clients can time the same event independently and unload drops unfinished timers",
+            test: () => {
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const first = this._client().loadAppInsights();
+                const second = this._client({ connectionString: CONNECTION.replace("000000000001", "000000000002") }).loadAppInsights();
+                first.startTrackEvent("shared name");
+                now += 10;
+                second.startTrackEvent("shared name");
+                now += 20;
+                first.stopTrackEvent("shared name");
+                first.startTrackEvent("unfinished");
+                return first.flush().then(() => first.unload()).then(() => {
+                    first.stopTrackEvent("unfinished");
+                    now += 5;
+                    second.stopTrackEvent("shared name");
+                    return this._finish(second, () => {
+                        const records = this._records();
+                        Assert.deepEqual(["shared name", "shared name"], records.map((record) => record.data.baseData.name),
+                            "only completed timers exported");
+                        Assert.deepEqual(["30", "25"], records.map((record) => record.data.baseData.properties.duration),
+                            "each instance used its own start time");
+                        Assert.notEqual(records[0].iKey, records[1].iKey, "events reached separate instances");
+                    });
+                });
+            }
+        });
+
+        this.testCase({
             name: "Collection defaults stay manual-only and unsupported settings fail closed without logging values",
             test: () => {
                 const warnings: string[] = [];

@@ -11,6 +11,10 @@
   `autoTrackPageVisitTime: true` to report the previous page's visit duration on navigation. Automatic collection is otherwise off.
   The shim does not use cookies, persist telemetry, or add managed user or session IDs. Use `updateCfg()` after loading to change
   `samplingPercentage` or `onunloadDisableBeacon`; other settings are startup-only.
+- After loading the internal shim, call `startTrackEvent(name)` and `stopTrackEvent(name, properties, measurements)` to send a
+  custom event with elapsed milliseconds in its `duration` property. Timers are per client, with up to 100 pending at a time;
+  starting the same name again resets its timer, and unloading discards unfinished timers.
+  Manual page views, page timing and performance, dependency records, and general metrics remain unsupported by the shim.
 
 ### Bug Fixes
 
