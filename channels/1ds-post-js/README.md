@@ -315,7 +315,7 @@ There are effectively 2 scenarios where you should consider adding the `sync` pr
 
 ## API documentation
 
-[Typedoc generated API reference](https://microsoft.github.io/ApplicationInsights-JS/webSdk/1ds-post-js/index.html)
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/1ds-post-js/index.html)
 
 ## Learn More
 

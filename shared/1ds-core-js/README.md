@@ -167,7 +167,7 @@ var coreConfig: IExtendedConfiguration = {
 
 ## API documentation
 
-[Typedoc generated API reference](https://microsoft.github.io/ApplicationInsights-JS/webSdk/1ds-core-js)
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/1ds-core-js/index.html)
 
 ## Learn More
 

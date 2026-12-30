@@ -6,6 +6,8 @@
 
 Properties Plugin (Part A) for the Application Insights Javascript SDK
 
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-properties-js/index.html)
+
 ## Build:
 ```
 npm install -g grunt-cli

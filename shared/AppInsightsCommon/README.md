@@ -25,6 +25,8 @@
 
 This package is deprecated and maintained only for backward compatibility. All new development should use `@microsoft/applicationinsights-core-js`.
 
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-common/index.html)
+
 ## V3.x Release Breaking changes
 
 - Removed ES3 / IE8 Support

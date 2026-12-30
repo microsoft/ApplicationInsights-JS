@@ -8,6 +8,8 @@ Web Snippet for the Application Insights Javascript SDK
 
 This project exists to publish latest Application Insights Javascript Web Snippet.
 
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-web-snippet/index.html)
+
 ## Basic Usage
 
 Add the Application Insights Web Snippet to your app's dependencies and package.json.

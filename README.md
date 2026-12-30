@@ -27,6 +27,7 @@
 - [Getting Started](#getting-started)
 - [Basic Usage](#basic-usage)
 - [Configuration](#configuration)
+- [API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/)
 - <details>
   <summary>More</summary>
   

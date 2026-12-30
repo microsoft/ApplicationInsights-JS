@@ -41,12 +41,13 @@ ES3 support has been removed from the latest version (v3.x), if required [see fo
 
 ### Docs
 
+- [API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/)
 - [Distributed tracing](./Dependency.md#distributed-tracing) - Correlate page views, browser requests and server operations
 - [OpenTelemetry Tracing API](./OTel/README.md) - OpenTelemetry-compatible tracing API for distributed tracing
 - [Performance Monitoring](./PerformanceMonitoring.md)
 - [Dependency Listeners](./Dependency.md)
 - [SDK Load Failure](./SdkLoadFailure.md)
-- [Previous API Reference](./API-reference.md) - Legacy hand-maintained API reference, we recommend using the auto-generated [typedoc documentation](https://microsoft.github.io/ApplicationInsights-JS/webSdk/) instead
+- [Previous API Reference](./API-reference.md) - Legacy hand-maintained API reference
 
 ### FAQ
 

@@ -6,6 +6,8 @@
 
 The Offline Channel supports the saving of events when your application is offline and resending those events when the application is online.
 
+[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-offlinechannel-js/index.html)
+
 ### Note
 
 - A post or sender channel is required for processing online events.
