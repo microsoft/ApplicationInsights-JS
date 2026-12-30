@@ -114,6 +114,8 @@ appInsights.loadAppInsights();
 appInsights.trackPageView(); // Manually call trackPageView to establish the current user/session/pageview
 ```
 
+See [Bundler integration](docs/BundlerIntegration.md) for tree shaking and how to verify XHR and fetch tracking in production builds.
+
 ### Snippet Setup (Ignore if using NPM Setup)
 
 If your app does not use NPM, you can directly instrument your webpages with Application Insights by pasting this snippet at the top of each your pages. Preferably, it should be the first script in your `<head>` section so that it can monitor any potential issues with all of your dependencies.
