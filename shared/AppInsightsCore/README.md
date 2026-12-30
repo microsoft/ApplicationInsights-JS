@@ -8,6 +8,8 @@
 
 Core SDK layer for next version of application insights javascript SDK.
 
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/index.html)
+
 ## V3.4.0 - Common Package Merged
 
 As of version 3.4.0, the functionality from `@microsoft/applicationinsights-common` has been merged into this package (`@microsoft/applicationinsights-core-js`). This consolidation simplifies the dependency tree and improves tree-shaking capabilities.

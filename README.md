@@ -27,6 +27,7 @@
 - [Getting Started](#getting-started)
 - [Basic Usage](#basic-usage)
 - [Configuration](#configuration)
+- [API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/) - The docs cover Application Insights v3.4.5, 1DS v4.4.5, Offline Channel v0.4.5, and Web Snippet v1.3.5.
 - <details>
   <summary>More</summary>
   
