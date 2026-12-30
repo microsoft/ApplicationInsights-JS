@@ -217,6 +217,107 @@ export class ApplicationInsightsShimTests extends AITestClass {
         });
 
         this.testCase({
+            name: "Manual page views preserve legacy fields and snapshot caller input",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                const page = {
+                    name: "Manual page",
+                    uri: "https://example.test/manual?sig=private-value",
+                    refUri: "https://user:private-password@example.test/referrer",
+                    startTime: new Date("2026-01-02T03:04:05.000Z"),
+                    properties: { label: "original", duration: 100, "url.full": "https://example.test/ignored" },
+                    measurements: { count: 2, duration: 200 }
+                };
+                client.trackPageView(page, { duration: 1234, "browser.page_view.id": "spoofed" });
+                client.trackPageView();
+                Assert.equal(100, page.properties.duration, "caller duration is unchanged");
+                page.properties.label = "mutated";
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.deepEqual(["PageViewData", "PageViewData"], records.map((record) => record.data.baseType),
+                        "each manual call exports one page view");
+                    const data = records[0].data.baseData;
+                    Assert.equal("Manual page", data.name, "explicit name is preserved");
+                    Assert.ok(data.url.indexOf("https://example.test/manual") === 0, "custom fields cannot change the URL");
+                    Assert.ok(data.referredUri.indexOf("example.test/referrer") !== -1, "referrer is preserved");
+                    const exported = JSON.stringify(data);
+                    Assert.equal(-1, exported.indexOf("private-value"), "known sensitive URL query values are redacted");
+                    Assert.equal(-1, exported.indexOf("private-password"), "referrer credentials are redacted");
+                    Assert.equal("00:00:00.1000000", data.duration, "page property duration takes precedence over custom duration");
+                    Assert.equal(page.startTime.toISOString(), records[0].time, "explicit page start time is preserved");
+                    Assert.equal("original", data.properties.label, "properties are captured at call time");
+                    Assert.deepEqual({ count: 2 }, data.measurements, "duration is consumed, not duplicated as a measurement");
+                    Assert.notEqual("spoofed", data.id, "custom fields cannot set the page-view ID");
+                    Assert.equal(document.title || location.href, records[1].data.baseData.name, "omitted name uses the current page title");
+                    Assert.equal(location.href, records[1].data.baseData.url, "omitted URL defaults to the current location");
+                    Assert.equal(document.referrer, records[1].data.baseData.referredUri, "omitted referrer uses the document referrer");
+                    Assert.equal(undefined, (records[1].tags || {})["ai.operation.name"], "fallback names do not set operation names");
+                    Assert.equal(undefined, records[1].data.baseData.duration, "omitted duration is not synthesized");
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Page timers are isolated, restart on duplicate names, and discard unfinished timers on unload",
+            test: () => {
+                let now = Date.now();
+                this.sandbox.stub(Date, "now").callsFake(() => now);
+                const first = this._client().loadAppInsights();
+                const second = this._client().loadAppInsights();
+                const url = "https://example.test/timed";
+                first.startTrackPage("__proto__");
+                now += 10;
+                second.startTrackPage("__proto__");
+                now += 15;
+                first.startTrackPage("__proto__");
+                const restartedAt = now;
+                now += 25;
+                const properties = { label: "timed", duration: "ignored" };
+                first.stopTrackPage("__proto__", url, properties, { count: 3 });
+                first.stopTrackPage("__proto__", url);
+                first.startTrackPage("unfinished");
+                Assert.equal("ignored", properties.duration, "caller properties are unchanged");
+                return first.flush().then(() => first.unload()).then(() => {
+                    first.stopTrackPage("unfinished", url);
+                    second.stopTrackPage("__proto__", url);
+                    return this._finish(second, () => {
+                        const records = this._records();
+                        Assert.deepEqual(["PageViewData", "PageViewData"], records.map((record) => record.data.baseType),
+                            "only matched timers export page views");
+                        Assert.deepEqual(["00:00:00.0250000", "00:00:00.0400000"],
+                            records.map((record) => record.data.baseData.duration), "each instance records its own elapsed time");
+                        Assert.equal(new Date(restartedAt).toISOString(), records[0].time, "timed page uses the timer's start timestamp");
+                        Assert.equal("__proto__", records[0].data.baseData.name, "names do not collide with timer store properties");
+                        Assert.equal(url, records[0].data.baseData.url, "stop URL is used");
+                        Assert.equal("timed", records[0].data.baseData.properties.label, "custom dimension is preserved");
+                        Assert.equal(3, records[0].data.baseData.measurements.count, "custom measurement is preserved");
+                    });
+                });
+            }
+        });
+
+        this.testCase({
+            name: "Page timers are bounded and omitted arguments use the document title and location",
+            test: () => {
+                const client = this._client().loadAppInsights();
+                for (let index = 0; index < 100; index++) {
+                    client.startTrackPage("pending-" + index);
+                }
+                client.startTrackPage("overflow");
+                client.stopTrackPage("pending-0");
+                client.stopTrackPage("overflow");
+                client.startTrackPage();
+                client.stopTrackPage();
+                return this._finish(client, () => {
+                    const records = this._records();
+                    Assert.deepEqual(["pending-0", document.title || location.href], records.map((record) => record.data.baseData.name),
+                        "a completed timer frees capacity and omitted names match by document title");
+                    Assert.equal(location.href, records[1].data.baseData.url, "omitted URL uses the current location");
+                });
+            }
+        });
+
+        this.testCase({
             name: "Collection defaults stay manual-only and unsupported settings fail closed without logging values",
             test: () => {
                 const warnings: string[] = [];
@@ -302,6 +403,7 @@ export class ApplicationInsightsShimTests extends AITestClass {
                     const state = history.state;
                     const nextUrl = new URL(initialUrl);
                     nextUrl.searchParams.set("shim-test-route", "next");
+                    const manualUrl = "https://example.test/manual-route";
                     const config = { connectionString: CONNECTION, enableAutoRouteTracking: true };
                     const client = this._client(trackVisitTime ? { ...config, autoTrackPageVisitTime: true } : config).loadAppInsights();
                     const pageViews = () => this._records().filter((record) => record.data.baseType === "PageViewData");
@@ -315,6 +417,7 @@ export class ApplicationInsightsShimTests extends AITestClass {
 
                     return client.flush().then(() => {
                         Assert.deepEqual([initialUrl], pageViews().map((record) => record.data.baseData.url), "initial page view exported");
+                        client.trackPageView({ name: "Manual route", uri: manualUrl });
                         // replaceState exercises same-document navigation without leaving a history entry behind.
                         history.replaceState(state, "", nextUrl.href);
                         return createAsyncPromise<void>((resolve, reject) => {
@@ -334,8 +437,8 @@ export class ApplicationInsightsShimTests extends AITestClass {
                             check();
                         });
                     }).then(() => {
-                        Assert.deepEqual([initialUrl, nextUrl.href], pageViews().map((record) => record.data.baseData.url),
-                            "the SPA navigation exported a distinct second page view");
+                        Assert.deepEqual([initialUrl, manualUrl, nextUrl.href], pageViews().map((record) => record.data.baseData.url),
+                            "manual tracking and one SPA navigation each add a distinct page view");
                         const visits = this._records().filter((record) => record.data.baseType === "MetricData" &&
                             record.data.baseData.metrics.some((metric) => metric.name === "PageVisitTime"));
                         Assert.equal(trackVisitTime ? 1 : 0, visits.length, "visit timing is opt-in");
@@ -499,7 +602,7 @@ export class ApplicationInsightsShimTests extends AITestClass {
                 client.trackTrace({ message: null });
                 client.trackEvent({ name: "wrong destination", iKey: "private destination" });
                 client.trackTrace({ message: "wrong destination", iKey: "private destination" });
-                client.trackPageView({ name: "unsupported" });
+                client.trackPageView({ name: "wrong destination", iKey: "private destination" });
                 client.trackDependencyData({ target: "sensitive.invalid" });
                 client.trackMetric({ name: "unsupported" });
                 client.trackEvent({ name: "still works" });

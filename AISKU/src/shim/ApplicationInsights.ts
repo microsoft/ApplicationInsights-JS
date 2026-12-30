@@ -3,7 +3,7 @@
 
 import dynamicProto from "@microsoft/dynamicproto-js";
 import {
-    IEventTelemetry, IExceptionTelemetry, ITelemetryUnloadState, ITraceTelemetry, getConsole
+    IEventTelemetry, IExceptionTelemetry, IPageViewTelemetry, ITelemetryUnloadState, ITraceTelemetry, getConsole
 } from "@microsoft/applicationinsights-core-js";
 import { BrowserInstrumentation, MicrosoftOpenTelemetryBrowser, useMicrosoftOpenTelemetry } from "@microsoft/opentelemetry-browser";
 import { IPromise, createAsyncPromise, doAwait, doAwaitResponse } from "@nevware21/ts-async";
@@ -11,7 +11,7 @@ import { arrForEach, isString, objCreate, scheduleTimeout, strTrim, utcNow } fro
 import { context } from "@opentelemetry/api";
 import { LogRecord, Logger } from "@opentelemetry/api-logs";
 import { ICompatibilityConfig, ICompatibilityConfigUpdate, translateConfig, translateConfigUpdate } from "./configuration";
-import { eventRecord, exceptionRecord, traceRecord } from "./logRecords";
+import { eventRecord, exceptionRecord, pageViewName, pageViewRecord, traceRecord } from "./logRecords";
 
 function _warn(message: string): void {
     try {
@@ -51,6 +51,8 @@ export class ApplicationInsights {
             let _queue: LogRecord[] = [];
             let _eventStarts: { [name: string]: number } = objCreate(null);
             let _eventStartCount = 0;
+            let _pageStarts: { [name: string]: number } = objCreate(null);
+            let _pageStartCount = 0;
             let _logger: Logger;
             let _pending = false;
             let _starting = false;
@@ -72,6 +74,8 @@ export class ApplicationInsights {
                 _queue = [];
                 _eventStarts = objCreate(null);
                 _eventStartCount = 0;
+                _pageStarts = objCreate(null);
+                _pageStartCount = 0;
                 _logger = null;
                 if (!waitForCleanup) {
                     _completeStartup();
@@ -127,7 +131,9 @@ export class ApplicationInsights {
                     const activeContext = context.active();
                     const record = create();
                     if (record) {
-                        record.timestamp = timestamp;
+                        if (record.timestamp === undefined) {
+                            record.timestamp = timestamp;
+                        }
                         record.context = activeContext;
                         if (_active) {
                             _emit(record);
@@ -274,8 +280,37 @@ export class ApplicationInsights {
             _self.trackException = (exception, customProperties) => {
                 _track("trackException", () => exceptionRecord(exception, customProperties, _warn));
             };
-            _self.trackPageView = () => {
-                _warn("trackPageView is unsupported. Use automatic page views in the native browser distro.");
+            _self.trackPageView = (page, customProperties) => {
+                _track("trackPageView", () => pageViewRecord(page || {}, customProperties, _warn));
+            };
+            _self.startTrackPage = (name) => {
+                _track("startTrackPage", () => {
+                    const key = pageViewName(name);
+                    if (_pageStarts[key] !== undefined) {
+                        _warn("startTrackPage was called twice for the same page; restarting its timer.");
+                    } else if (_pageStartCount >= 100) {
+                        _warn("Too many pending page timers; new timer dropped.");
+                        return;
+                    } else {
+                        _pageStartCount++;
+                    }
+                    _pageStarts[key] = utcNow();
+                    return undefined;
+                });
+            };
+            _self.stopTrackPage = (name, url, properties, measurements) => {
+                _track("stopTrackPage", () => {
+                    const key = pageViewName(name);
+                    const started = _pageStarts[key];
+                    if (started === undefined) {
+                        _warn("stopTrackPage was called without a matching start; item dropped.");
+                        return;
+                    }
+                    delete _pageStarts[key];
+                    _pageStartCount--;
+                    return pageViewRecord({ name, uri: url, properties, measurements, startTime: new Date(started) }, undefined, _warn,
+                        Math.max(0, utcNow() - started));
+                });
             };
             _self.trackDependencyData = () => {
                 _warn("trackDependencyData is unsupported. Use fetch/XHR instrumentation or a CLIENT span in the native browser distro.");
@@ -385,8 +420,17 @@ export class ApplicationInsights {
     public trackException(exception: IExceptionTelemetry | Error | string, customProperties?: { [key: string]: any }): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
-    /** Unsupported; reports a diagnostic without emitting telemetry. */
-    public trackPageView(telemetry?: any, customProperties?: { [key: string]: any }): void {
+    /** Records a manual page view independently of automatic route tracking. */
+    public trackPageView(telemetry?: IPageViewTelemetry, customProperties?: { [key: string]: any }): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Starts an instance-local page timer. Omit the name to use the current document title. */
+    public startTrackPage(name?: string): void {
+        // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
+    }
+    /** Completes a matching page timer and records the elapsed time. */
+    public stopTrackPage(name?: string, url?: string, properties?: { [key: string]: string },
+        measurements?: { [key: string]: number }): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
     /** Unsupported; reports a diagnostic without emitting telemetry. */
