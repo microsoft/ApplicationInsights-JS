@@ -14,7 +14,11 @@
 - After loading the internal shim, call `startTrackEvent(name)` and `stopTrackEvent(name, properties, measurements)` to send a
   custom event with elapsed milliseconds in its `duration` property. Timers are per client, with up to 100 pending at a time;
   starting the same name again resets its timer, and unloading discards unfinished timers.
-  Manual page views, page timing and performance, dependency records, and general metrics remain unsupported by the shim.
+- After loading the internal shim, call `trackPageView()` to record a manual page view, or use `startTrackPage()` and
+  `stopTrackPage()` to record elapsed time. If the document title may change, pass the same explicit name to both timer calls.
+  Manual calls are separate from automatic route tracking; don't call both for the same navigation unless you want two records.
+  Manual calls do not generate page-visit metrics or page-view performance.
+  Dependency records and general metrics remain unsupported by the shim.
 
 ### Bug Fixes
 

@@ -1,12 +1,17 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
-import { IAutoExceptionTelemetry, IEventTelemetry, IExceptionTelemetry, ITraceTelemetry } from "@microsoft/applicationinsights-core-js";
-import { isError, isNumber, isString, objCreate, objForEachKey, objHasOwn, strIndexOf, strTrim } from "@nevware21/ts-utils";
+import {
+    IAutoExceptionTelemetry, IEventTelemetry, IExceptionTelemetry, IPageViewTelemetry, ITraceTelemetry,
+    fieldRedaction, getDocument, getLocation
+} from "@microsoft/applicationinsights-core-js";
+import { isDate, isError, isNumber, isString, objCreate, objForEachKey, objHasOwn, strIndexOf, strTrim, utcNow } from "@nevware21/ts-utils";
 import { LogRecord } from "@opentelemetry/api-logs";
 
 type Properties = { [key: string]: any };
 type Warn = (message: string) => void;
+
+const PAGE_VIEW_EVENT = "browser.page_view";
 
 interface ITelemetryProperties {
     properties?: Properties;
@@ -88,12 +93,74 @@ export function eventRecord(event: IEventTelemetry, custom: Properties, warn: Wa
     if (!isString(name) || !strTrim(name)) {
         throw new TypeError("Event name is required.");
     }
-    if (name === "exception" || name === "browser.page_view" || name === "browser.navigation" ||
+    if (name === "exception" || name === PAGE_VIEW_EVENT || name === "browser.navigation" ||
         name === "browser.console" || name === "browser.page_visit") {
         warn("trackEvent uses a reserved event name. Choose a different name; item dropped.");
         return;
     }
     return { eventName: name, attributes: _attributes(event, custom, warn) };
+}
+
+export function pageViewName(name?: string): string {
+    if (isString(name)) {
+        return name;
+    }
+    const doc = getDocument();
+    return (doc && doc.title) || "";
+}
+
+export function pageViewRecord(page: IPageViewTelemetry, custom: Properties, warn: Warn, elapsed?: number): LogRecord {
+    if (page.iKey !== undefined) {
+        warn("Per-item iKey routing is unsupported; item dropped. Create a client with the intended connectionString.");
+        return;
+    }
+    const explicitName = page.name;
+    const name = pageViewName(explicitName);
+    const location = getLocation();
+    const url = fieldRedaction(isString(page.uri) ? page.uri : location && location.href, undefined);
+    const doc = page.refUri === undefined && getDocument();
+    const referrer = fieldRedaction(doc ? doc.referrer : page.refUri, undefined);
+    const properties = page.properties;
+    const measurements = page.measurements;
+    const fields = _attributes({ properties, measurements }, custom, warn);
+    const propertyDuration = properties && properties.duration;
+    const suppliedDuration = propertyDuration === undefined || propertyDuration === null ? fields.duration : propertyDuration;
+    const duration = elapsed !== undefined ? elapsed : (isNumber(suppliedDuration) ||
+        (isString(suppliedDuration) && strTrim(suppliedDuration)) ? Number(suppliedDuration) : undefined);
+    const hasDuration = _finite(duration) && duration >= 0;
+    const startTime = page.startTime;
+    const timestamp = isDate(startTime) && _finite(startTime.getTime()) ? startTime.getTime() :
+        (hasDuration ? Math.max(0, utcNow() - duration) : undefined);
+    const attributes = objCreate(null);
+    let remaining = 127;
+
+    // Internal record format of the pinned browser distro. The exporter regression test guards this mapping.
+    attributes["browser.page_view.name_source"] = name ? (isString(explicitName) ? "explicit" : "document_title") : "url_path";
+    if (isString(url)) {
+        attributes["url.full"] = url;
+        remaining--;
+    }
+    if (hasDuration) {
+        attributes["browser.page_view.duration"] = duration;
+        remaining--;
+    }
+    if (isString(referrer)) {
+        attributes["browser.page_view.referrer"] = referrer;
+        remaining--;
+    }
+    if (isString(page.pageType)) {
+        fields.pageType = page.pageType;
+    }
+    if (typeof page.isLoggedIn === "boolean") {
+        fields.isLoggedIn = String(page.isLoggedIn);
+    }
+    objForEachKey(fields, (key, value) => {
+        if (key !== "duration" && key !== "url.full" && strIndexOf(key, "browser.page_view.") !== 0 && remaining > 0) {
+            attributes[key] = value;
+            remaining--;
+        }
+    });
+    return { eventName: PAGE_VIEW_EVENT, body: name || url || "Page View", timestamp, attributes };
 }
 
 export function traceRecord(trace: ITraceTelemetry, custom: Properties, warn: Warn): LogRecord {
