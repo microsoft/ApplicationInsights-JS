@@ -41,6 +41,7 @@ ES3 support has been removed from the latest version (v3.x), if required [see fo
 
 ### Docs
 
+- [Bundler integration](./BundlerIntegration.md) - Initialize the npm SDK and verify dependency tracking in production builds
 - [Distributed tracing](./Dependency.md#distributed-tracing) - Correlate page views, browser requests and server operations
 - [OpenTelemetry Tracing API](./OTel/README.md) - OpenTelemetry-compatible tracing API for distributed tracing
 - [Performance Monitoring](./PerformanceMonitoring.md)
