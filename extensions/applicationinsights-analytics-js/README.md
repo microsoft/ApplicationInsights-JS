@@ -6,6 +6,8 @@
 
 Web Analytics Plugin for the Application Insights Javascript SDK
 
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-analytics-js/index.html)
+
 ## Custom page names
 
 Use the `pageName` callback to provide page names for your application's page-view telemetry.

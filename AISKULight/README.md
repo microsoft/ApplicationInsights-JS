@@ -24,6 +24,8 @@ Application Insights - Web Basic SDK
 Application Insights AI SKU Light is a package that combines minimum required packages for Web scenarios.  
 Refer to [ApplicationInsights-JS](https://github.com/microsoft/ApplicationInsights-JS/blob/main/README.md) for more details on getting started.
 
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-web-basic/index.html)
+
 ## V3.x Release Breaking changes
 
 - Removed ES3 / IE8 Support
