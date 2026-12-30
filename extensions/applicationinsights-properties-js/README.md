@@ -6,7 +6,7 @@
 
 Properties Plugin (Part A) for the Application Insights Javascript SDK
 
-[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-properties-js/index.html)
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-properties-js/index.html)
 
 ## Build:
 ```

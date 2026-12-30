@@ -8,7 +8,7 @@
 Application Insights CfgSync Plugin enables configuration change communication among multiple instances.
 Refer to [our GitHub page](https://github.com/microsoft/ApplicationInsights-JS) for more details on getting started.
 
-[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-cfgsync-js/index.html)
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-cfgsync-js/index.html)
 
 ## Getting Started
 

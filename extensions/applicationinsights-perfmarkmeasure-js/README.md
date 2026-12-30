@@ -8,7 +8,7 @@ use the ```window.performance```, ```mark``` and ```measure``` api calls for the
 It is intended that this plugin is to be used during development/testing only as enabling performance monitoring can affect the performance of the system.
 And there is a limit on the number of performance events that browsers will retain.
 
-[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-perfmarkmeasure-js/index.html)
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-perfmarkmeasure-js/index.html)
 
 ## Getting Started
 

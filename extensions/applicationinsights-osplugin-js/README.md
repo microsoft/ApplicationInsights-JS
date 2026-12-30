@@ -13,7 +13,7 @@ The full Application Insights web SDK also bundles this plugin as an opt-in feat
 without installing or manually registering this package; see [full SDK setup](../../AISKU/README.md#optional-os-detection).
 Automatic registration remains off by default, and the lightweight SDK is unchanged. The standalone package remains available.
 
-[API reference (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-osplugin-js/index.html)
+[API reference for v3.4.5 (TypeDoc)](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-osplugin-js/index.html)
 
 ## NPM Setup (ignore if using Snippet Setup)
 
