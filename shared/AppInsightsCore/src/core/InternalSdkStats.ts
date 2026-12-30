@@ -509,6 +509,11 @@ function _createInternalSdkStats(
     });
 }
 
+/**
+ * Creates a manager for the separate SDK statistics pipeline. Collection requires initialization and an enabled configuration.
+ * @returns An uninitialized statistics manager.
+ * @since 3.4.5
+ */
 export function createStatsMgr(): IStatsMgr {
     let _isMgrEnabled: boolean = false; // Flag to check if internalSdkStats is enabled or not
     let _core: IAppInsightsCore; // The customer core observed for configuration and endpoint changes

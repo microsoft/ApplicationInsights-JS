@@ -23,6 +23,7 @@ export type StorageType = eStorageType | typeof StorageType;
  */
 export const enum FieldType { Default = 0, Required = 1, Array = 2, Hidden = 4 }
 
+/** Header formats used to propagate Application Insights and W3C trace context on outgoing requests. */
 export const enum eDistributedTracingModes {
     /**
      * Send only the legacy Application Insights correlation headers
@@ -105,6 +106,7 @@ export const enum eDistributedTracingModes {
     W3C_TRACE = W3C | _W3CTraceState
 }
 
+/** Header formats used to propagate Application Insights and W3C trace context on outgoing requests. */
 export const DistributedTracingModes = (/* @__PURE__ */ createEnumStyle<typeof eDistributedTracingModes>({
     AI: eDistributedTracingModes.AI,
     AI_AND_W3C: eDistributedTracingModes.AI_AND_W3C,
@@ -116,6 +118,7 @@ export const DistributedTracingModes = (/* @__PURE__ */ createEnumStyle<typeof e
     _BaseMask: eDistributedTracingModes._BaseMask,
     _W3CTraceState: eDistributedTracingModes._W3CTraceState
 }));
+/** A numeric code from `eDistributedTracingModes` or its equivalent number supplied by a JavaScript caller. */
 export type DistributedTracingModes = number | eDistributedTracingModes;
 
 /**
@@ -132,9 +135,7 @@ export const enum EventPersistenceValue {
     Critical = 2
 }
 
-/**
- * The EventPersistence contains a set of values that specify the event's persistence.
- */
+/** Persistence priorities that distinguish ordinary events from critical events when storage is constrained. */
 export const EventPersistence = (/* @__PURE__ */ createEnumStyle<typeof EventPersistenceValue>({
     /**
      * Normal persistence.
@@ -146,5 +147,6 @@ export const EventPersistence = (/* @__PURE__ */ createEnumStyle<typeof EventPer
      */
     Critical: EventPersistenceValue.Critical
 }));
+/** A numeric code from `EventPersistenceValue` or its equivalent number supplied by a JavaScript caller. */
 export type EventPersistence = number | EventPersistenceValue;
 

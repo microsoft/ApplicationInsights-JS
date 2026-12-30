@@ -5,6 +5,7 @@ import { TelemetryUpdateReason } from "../../enums/ai/TelemetryUpdateReason";
 import { IConfiguration } from "./IConfiguration";
 import { IPlugin } from "./ITelemetryPlugin";
 
+/** Describes why the pipeline is being updated and which configuration or plugins changed. */
 export interface ITelemetryUpdateState {
 
     /**

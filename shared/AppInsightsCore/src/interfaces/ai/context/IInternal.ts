@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** SDK version, loader and agent details attached to outgoing telemetry. */
 export interface IInternal {
     /**
      * The SDK version used to create this telemetry item.

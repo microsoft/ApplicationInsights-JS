@@ -3,6 +3,7 @@
 
 import { IChannelControls } from "@microsoft/applicationinsights-core-js";
 
+/** Settings that select the additional channel queues used by the tee channel. */
 export interface ITeeChannelConfig {
     /**
      * Channel queues that is setup by caller in desired order.

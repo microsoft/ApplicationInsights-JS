@@ -12,13 +12,16 @@ import { dataSanitizeMeasurements, dataSanitizeProperties, dataSanitizeString, d
 import { PageViewPerformanceDataType } from "./DataTypes";
 import { PageViewPerformanceEnvelopeType } from "./EnvelopeTypes";
 
+/** Ingestion payload for the network, request, response and DOM processing portions of a page load. */
 export class PageViewPerformance implements IPageViewPerfData, ISerializable {
     /**
+     * Envelope name template for a page load timing breakdown. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant PageViewPerformanceEnvelopeType instead.
      */
     public static envelopeType = PageViewPerformanceEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for a page load timing breakdown.
      * @deprecated Use the constant PageViewPerformanceDataType instead.
      */
     public static dataType = PageViewPerformanceDataType;
@@ -99,6 +102,14 @@ export class PageViewPerformance implements IPageViewPerfData, ISerializable {
   
     /**
      * Constructs a new instance of the PageEventTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param name - Display name of the page.
+     * @param url - Page location.
+     * @param unused - Reserved for compatibility with older callers.
+     * @param properties - Custom page dimensions.
+     * @param measurements - Additional numeric measurements.
+     * @param cs4BaseData - Browser timing fields to copy into the payload.
+     * @param config - URL redaction settings.
      */
     constructor(logger: IDiagnosticLogger, name: string, url: string, unused: number, properties?: { [key: string]: string },
         measurements?: { [key: string]: number }, cs4BaseData?: IPageViewPerformanceTelemetry, config?: IConfiguration) {

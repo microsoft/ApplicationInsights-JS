@@ -64,14 +64,14 @@ export interface IChannelConfiguration {
      * [Optional] Sets the record and request size limit in bytes for serializer.
      * Default for record size (sync) is 65000, record size (async) is 2000000.
      * Default for request size (sync) is 65000, request size (async) is 3145728.
-     * @since 3.3.7
+     * @since 4.3.7
      */
     requestLimit?: IRequestSizeLimit;
 
     /**
      * [Optional] Sets the limit number of events per batch.
      * Default is 500
-     * @since 3.3.7
+     * @since 4.3.7
      */
     maxEvtPerBatch?: number
 
@@ -105,13 +105,17 @@ export interface IChannelConfiguration {
     ignoreMc1Ms0CookieProcessing?: boolean;
 
     /**
-    * Override for setTimeout
-    */
+     * Override for setTimeout
+     * @param handler - Function to invoke when the timer expires.
+     * @param timeout - Delay in milliseconds.
+     * @param arguments - Additional values to pass to the handler.
+     */
     setTimeoutOverride?: typeof setTimeout;
 
     /**
-    * Override for clearTimeout
-    */
+     * Override for clearTimeout
+     * @param id - Timer handle returned by the matching scheduling override.
+     */
     clearTimeoutOverride?: typeof clearTimeout;
 
     /**
@@ -274,7 +278,7 @@ export interface IChannelConfiguration {
      *
      * For more information, refer to:
      * - [Fetch API - Using Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#including_credentials)
-     * @since 3.3.1
+     * @since 4.3.1
      */
     fetchCredentials?: RequestCredentials;
 }
@@ -341,6 +345,10 @@ export interface ICollectorWebResult {
     authLoginUrl?: string;
 }
 
+/**
+ * Byte limits applied by the OneCollector serializer. Each pair lists the asynchronous limit first and the synchronous limit second.
+ * @since 4.3.7
+ */
 export interface IRequestSizeLimit {
     /**
      * Request size limit in bytes for serializer.
@@ -359,13 +367,17 @@ export interface IRequestSizeLimit {
  */
 export interface IPostChannel extends ITelemetryPlugin {
     /**
-     * Diagnostic logger
+     * Returns the diagnostic logger for the current pipeline context.
+     * @param itemCtx - Optional processing context whose logger takes precedence over the core logger.
      */
     diagLog: (itemCtx?: IProcessTelemetryContext) => IDiagnosticLogger;
 
     /**
-    * Override for setTimeout
-    */
+     * Override for setTimeout
+     * @param callback - Function to run when the timer expires.
+     * @param ms - Delay in milliseconds.
+     * @param args - Additional arguments forwarded to the callback.
+     */
     _setTimeoutOverride?: (callback: (...args: any[]) => void, ms: number, ...args: any[]) => any;
 
     /**
@@ -379,8 +391,10 @@ export interface IPostChannel extends ITelemetryPlugin {
     _clearBackOff(): void;
 
     /**
-    * Add handler to be executed with request response text.
-    */
+     * Add handler to be executed with request response text.
+     * @param responseHandler - Callback that receives the response body as text.
+     * @returns A hook that removes the response handler.
+     */
     addResponseHandler(responseHandler: (responseText: string) => void): IUnloadHook;
 }
 

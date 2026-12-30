@@ -9,9 +9,7 @@ import { ICustomProperties } from "./ITelemetryItem";
 import { IThrottleMgrConfig } from "./IThrottleMgr";
 
 /**
- * Configuration settings for how telemetry is sent
- * @export
- * @interface IConfig
+ * Browser collection, correlation, buffering and transmission settings.
  */
 export interface IConfig {
 
@@ -104,6 +102,7 @@ export interface IConfig {
     /**
      * Provide a way to enrich dependencies logs with context at the beginning of api call.
      * Default is undefined.
+     * @param requestContext - Available request, response and HTTP status details.
      */
     addRequestContext?: (requestContext?: IRequestContext) => ICustomProperties;
 
@@ -168,10 +167,9 @@ export interface IConfig {
     bufferOverride?: IStorageBuffer;
 
     /**
-     * @deprecated Use either disableCookiesUsage or specify a cookieCfg with the enabled value set.
-     * If true, the SDK will not store or read any data from cookies. Default is false. As this field is being deprecated, when both
-     * isCookieUseDisabled and disableCookiesUsage are used disableCookiesUsage will take precedent.
+     * Legacy switch that prevents cookie reads and writes.
      * @defaultValue false
+     * @deprecated Use `cookieCfg.enabled` or `disableCookiesUsage` instead. `disableCookiesUsage` takes precedence.
      */
     isCookieUseDisabled?: boolean;
 
@@ -196,14 +194,13 @@ export interface IConfig {
 
     /**
      * Default false. If false, retry on 206 (partial success), 408 (timeout), 429 (too many requests), 500 (internal server error), 503 (service unavailable), and 0 (offline, only if detected)
-     * @description
      * @defaultValue false
      */
     isRetryDisabled?: boolean;
 
     /**
-     * @deprecated Used when initizialing from snippet only.
-     *  The url from where the JS SDK will be downloaded.
+     * Script URL used by the legacy loader.
+     * @deprecated Only used during snippet initialization.
      */
     url?: string;
 
@@ -328,9 +325,7 @@ export interface IConfig {
      */
     autoExceptionInstrumented?: boolean;
 
-    /**
-     *
-     */
+    /** Domain allowlist for request correlation headers. Patterns may use `*` to match multiple hosts. */
     correlationHeaderDomains?: string[]
 
     /**
@@ -399,7 +394,16 @@ export interface IConfig {
 
 }
 
+/** Resolves settings from plugin-specific configuration and the root SDK configuration. */
 export class ConfigurationManager {
+    /**
+     * Looks up an extension setting before falling back to the root setting of the same name.
+     * @param config - Root SDK configuration.
+     * @param field - Setting to look up.
+     * @param identifier - Plugin key under `extensionConfig` to check first.
+     * @param defaultValue - Value to use when neither level supplies a value. Defaults to `false`.
+     * @returns The first non-null setting or the supplied default.
+     */
     public static getConfig(config: IConfiguration & IConfig, field: string, identifier?: string, defaultValue: number | string | boolean = false): number | string | boolean {
         let configValue;
         if (identifier && config.extensionConfig && config.extensionConfig[identifier] && !isNullOrUndefined(config.extensionConfig[identifier][field])) {

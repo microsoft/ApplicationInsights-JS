@@ -108,8 +108,18 @@ const EnvelopeTypeCreator: { [key:string] : EnvelopeCreator } = {
 
 export type SenderFunction = (payload: string[] | IInternalStorageItem[], isAsync: boolean) => void | IPromise<boolean>;
 
+/** Application Insights channel that samples, serializes and batches items for transmission to the ingestion endpoint. */
 export class Sender extends BaseTelemetryPlugin implements IChannelControls {
 
+    /**
+     * Converts a telemetry item to the ingestion envelope for its base type.
+     * @param orig - Telemetry item to serialize.
+     * @param iKey - Instrumentation key to use instead of the item's key when supplied.
+     * @param logger - Destination for conversion diagnostics.
+     * @param convertUndefined - Replacement for undefined custom property values.
+     * @param config - SDK settings used during sanitization.
+     * @returns The envelope produced by the selected telemetry converter.
+     */
     public static constructEnvelope(
         orig: ITelemetryItem, iKey: string, logger: IDiagnosticLogger, convertUndefined?: any, config?: IConfiguration): IEnvelope {
         let envelope: ITelemetryItem;
@@ -127,8 +137,10 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
         return creator(logger, envelope, convertUndefined, config);
     }
     
+    /** Runs after the offline channel so only items selected for online delivery enter the send buffer. */
     public readonly priority: number = 1001;
 
+    /** Key used to look up the Application Insights sender and its `extensionConfig` settings. */
     public readonly identifier: string = BreezeChannelIdentifier;
 
     /**
@@ -151,8 +163,10 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
      */
     public _appId: string;
 
+    /** Sampling policy used to decide whether an incoming telemetry item should enter the send buffer. */
     protected _sample: ISample;
 
+    /** Creates a sender. The core initializes its buffer, sampling policy and transports when the channel is registered. */
     constructor() {
         super();
 
@@ -1583,16 +1597,31 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Configures sampling, buffering, transports and the ingestion endpoint.
+     * @param config - SDK settings, including overrides for the Application Insights sender.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Applies sampling and queues the serialized item for transmission when it passes the channel's checks.
+     * @param telemetryItem - Item received from the telemetry pipeline.
+     * @param itemCtx - Processing context for forwarding the item to the next plugin.
+     */
     public processTelemetry(telemetryItem: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
-     * xhr state changes
+     * Processes the transport response for a batch submitted by the sender.
+     * @param xhr - Request whose completion state should be examined.
+     * @param payload - Batch associated with the request.
+     * @param countOfItemsInPayload - Number of telemetry items submitted in this request.
      * @deprecated
      * since version 3.2.0, if the payload is string[], this function is no-op (string[] is only used for backwards Compatibility)
      */
@@ -1609,6 +1638,7 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
      * as supplied by [ts-async library](https://github.com/nevware21/ts-async)
      * @param isAsync - Indicates if the events should be sent asynchronously
      * @param forcedSender - Indicates the forcedSender, undefined if not passed
+     * @param sendReason - Reason for initiating transmission, used in send notifications.
      * @returns - Nothing or optionally, if occurring asynchronously a [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
      * which will be resolved (or reject) once the send is complete, the [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
      * should only be returned when isAsync is true.
@@ -1645,7 +1675,9 @@ export class Sender extends BaseTelemetryPlugin implements IChannelControls {
     }
 
     /**
-     * xdr state changes
+     * Processes the transport response for a batch submitted by the sender.
+     * @param xdr - Completed cross-domain request.
+     * @param payload - Batch associated with the request.
      * @deprecated
      * since version 3.2.0, if the payload is string[], this function is no-op (string[] is only used for backwards Compatibility)
      */

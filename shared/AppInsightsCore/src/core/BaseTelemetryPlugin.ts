@@ -66,6 +66,7 @@ export abstract class BaseTelemetryPlugin implements ITelemetryPlugin {
      * Set next extension for telemetry processing, this is now optional as plugins should use the
      * processNext() function of the passed IProcessTelemetryContext instead. It is being kept for
      * now for backward compatibility only.
+     * @param next - Plugin or proxy that should receive forwarded telemetry.
      * @deprecated - Use processNext() function of the passed IProcessTelemetryContext instead
      */
     public setNextPlugin?: (next: ITelemetryPlugin | ITelemetryPluginChain) => void;
@@ -73,6 +74,7 @@ export abstract class BaseTelemetryPlugin implements ITelemetryPlugin {
     /**
      * Returns the current diagnostic logger that can be used to log issues, if no logger is currently
      * assigned a new default one will be created and returned.
+     * @param itemCtx - Optional processing context whose logger takes precedence over the core logger.
      */
     public diagLog: (itemCtx?:IProcessTelemetryContext) => IDiagnosticLogger;
 
@@ -91,6 +93,7 @@ export abstract class BaseTelemetryPlugin implements ITelemetryPlugin {
 
     /**
      * Internal helper to allow setting of the internal initialized setting for inherited instances and unit testing
+     * @param isInitialized - Whether this plugin is ready to process telemetry.
      */
     protected setInitialized: (isInitialized: boolean) => void;
 
@@ -120,6 +123,7 @@ export abstract class BaseTelemetryPlugin implements ITelemetryPlugin {
      */
     protected readonly _unloadHooks: IUnloadHookContainer;
 
+    /** Creates a plugin with no core or processing context. The core supplies both during initialization. */
     constructor() {
         let _self = this;           // Setting _self here as it's used outside of the dynamicProto as well
 

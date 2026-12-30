@@ -169,6 +169,7 @@ function _logInvalidAccess(logger: IDiagnosticLogger, message: string) {
  * @param config - The config to be converted into a dynamic config
  * @param defaultConfig - The default values to apply on the config if the properties don't already exist
  * @param inPlace - Should the config be converted in-place into a dynamic config or a new instance returned, defaults to true
+ * @param logger - Logger to receive configuration diagnostics.
  * @returns The dynamic config handler for the config (whether new or existing)
  */
 export function createDynamicConfig<T = IConfiguration>(config: T, defaultConfig?: IConfigDefaults<T>, logger?: IDiagnosticLogger, inPlace?: boolean): IDynamicConfigHandler<T> {
@@ -185,6 +186,8 @@ export function createDynamicConfig<T = IConfiguration>(config: T, defaultConfig
  * Watch and track changes for accesses to the current config, the provided config MUST already be
  * a dynamic config or a child accessed via the dynamic config
  * @param logger - The logger instance to use if there is no existing handler
+ * @param config - Dynamic configuration to observe.
+ * @param configHandler - Callback whose property reads select the settings to watch.
  * @returns A watcher handler instance that can be used to remove itself when being unloaded
  * @throws TypeError if the provided config is not a dynamic config instance
  */

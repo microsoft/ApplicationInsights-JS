@@ -5,9 +5,17 @@ import dynamicProto from "@microsoft/dynamicproto-js";
 import { IDiagnosticLogger, ITelemetryItem, isNullOrUndefined } from "@microsoft/applicationinsights-core-js";
 import { IInMemoryBatch, IPostTransmissionTelemetryItem } from "./Interfaces/IInMemoryBatch";
 
+/** Groups telemetry for one endpoint in memory until the offline channel persists or discards the batch. */
 export class InMemoryBatch implements IInMemoryBatch {
 
 
+    /**
+     * Creates an in-memory queue for one destination.
+     * @param logger - Receives diagnostics when the batch cannot accept an item.
+     * @param endpoint - Destination shared by the items in this batch.
+     * @param evts - Initial items, if any.
+     * @param evtsLimitInMem - Maximum number of events to retain in memory.
+     */
     constructor(logger: IDiagnosticLogger, endpoint: string, evts?: IPostTransmissionTelemetryItem[], evtsLimitInMem?: number) {
         let _buffer: IPostTransmissionTelemetryItem[] = evts ? [].concat(evts) : [];
 
@@ -61,10 +69,15 @@ export class InMemoryBatch implements IInMemoryBatch {
         });
     }
 
+    /**
+     * Enqueue the payload
+     * @param payload - Telemetry item to append if capacity remains.
+     */
     public addEvent(payload: IPostTransmissionTelemetryItem | ITelemetryItem) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
+    /** Returns the destination URL associated with this batch. */
     public endpoint() {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
@@ -75,6 +88,7 @@ export class InMemoryBatch implements IInMemoryBatch {
         return 0;
     }
 
+    /** Removes all events from this in-memory batch without deleting previously persisted batches. */
     public clear() {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -100,7 +114,7 @@ export class InMemoryBatch implements IInMemoryBatch {
      * create current buffer to a new endpoint
      * @param endpoint - if not defined, current endpoint will be used
      * @param evts - new events to be added
-     * @param addCurEvts - if it is set to true, current itemss will be transferred to the new batch
+     * @param evtsLimitInMem - Maximum number of events the new batch may retain in memory.
      */
     public createNew(endpoint: string, evts?: IPostTransmissionTelemetryItem[] | ITelemetryItem[], evtsLimitInMem?: number) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

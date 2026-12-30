@@ -539,19 +539,25 @@ export function _formatErrorCode(errorObj:any) {
     return "" + (errorObj || "");
 }
 
+/** Converts application or browser errors into exception telemetry with stack frames and grouping information. */
 export class Exception implements IExceptionData, ISerializable {
     /**
+     * Envelope name template for an exception. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant ExceptionEnvelopeType instead.
      */
     public static envelopeType = ExceptionEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for an exception.
      * @deprecated Use the constant ExceptionDataType instead.
      */
     public static dataType = ExceptionDataType;
 
+    /** Identifier associated with this exception occurrence. */
     public id?: string;
+    /** Grouping key used to associate occurrences of the same underlying problem. */
     public problemGroup?: string;
+    /** Whether the application explicitly reported this exception rather than automatic instrumentation. */
     public isManual?: boolean;
 
     public aiDataContract = {
@@ -589,6 +595,12 @@ export class Exception implements IExceptionData, ISerializable {
  
     /**
      * Constructs a new instance of the ExceptionTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param exception - Captured error or serialized exception details.
+     * @param properties - Custom dimensions for the failure.
+     * @param measurements - Numeric observations associated with the error.
+     * @param severityLevel - Severity used for filtering.
+     * @param id - Identifier of the exception occurrence.
      */
     constructor(logger: IDiagnosticLogger, exception: Error | IExceptionInternal | IAutoExceptionTelemetry, properties?: {[key: string]: any}, measurements?: {[key: string]: number}, severityLevel?: SeverityLevel, id?: string) {
         let _self = this;
@@ -632,6 +644,18 @@ export class Exception implements IExceptionData, ISerializable {
         }
     }
 
+    /**
+     * Normalizes the arguments received by a browser error handler.
+     * @param message - Error text or browser event.
+     * @param url - Script URL reported by the browser.
+     * @param lineNumber - Source line of the error.
+     * @param columnNumber - Column on that line.
+     * @param error - Original error value.
+     * @param evt - Associated browser event or event text.
+     * @param stack - Stack trace supplied separately from the error.
+     * @param errorSrc - Description of the source that captured the error.
+     * @returns The error details used for automatic exception tracking.
+     */
     public static CreateAutoException(
         message: string | Event,
         url: string,
@@ -658,6 +682,14 @@ export class Exception implements IExceptionData, ISerializable {
         }
     }
 
+    /**
+     * Reconstructs exception telemetry from its serialized representation.
+     * @param logger - Destination for conversion diagnostics.
+     * @param exception - Exception record and stack details.
+     * @param properties - Optional custom dimensions.
+     * @param measurements - Optional numeric measurements.
+     * @returns An exception suitable for envelope creation.
+     */
     public static CreateFromInterface(logger: IDiagnosticLogger, exception: IExceptionInternal, properties?: any, measurements?: { [key: string]: number }): Exception {
         const exceptions: _IExceptionDetails[] = exception.exceptions
             && arrMap(exception.exceptions, (ex: IExceptionDetailsInternal) => _createExDetailsFromInterface(logger, ex));
@@ -665,6 +697,7 @@ export class Exception implements IExceptionData, ISerializable {
         return exceptionData;
     }
 
+    /** Returns a serializable exception record with its nested exception details and grouping information. */
     public toInterface(): IExceptionInternal {
         const { exceptions, properties, measurements, severityLevel, problemGroup, id, isManual } = this;
 
@@ -685,7 +718,14 @@ export class Exception implements IExceptionData, ISerializable {
     }
 
     /**
-     * Creates a simple exception with 1 stack frame. Useful for manual constracting of exception.
+     * Creates a minimal exception record from a message, type and stack string.
+     * @param message - Text describing the failure.
+     * @param typeName - Exception type name.
+     * @param assembly - Legacy argument, not included in the returned record.
+     * @param fileName - Legacy argument, not included in the returned record.
+     * @param details - Stack text to include in the exception detail.
+     * @param line - Legacy argument, not included in the returned record.
+     * @returns An exception containing a single exception detail.
      */
     public static CreateSimpleException(message: string, typeName: string, assembly: string, fileName: string,
         details: string, line: number): Exception {

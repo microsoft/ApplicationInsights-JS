@@ -36,11 +36,15 @@ const _defaultConfig: IConfigDefaults<ICfgSyncConfig> = objDeepFreeze({
     enableAjax: false
 });
 
+/** Shares configuration changes between SDK instances and can retrieve settings from a remote endpoint. */
 export class CfgSyncPlugin extends BaseTelemetryPlugin implements ICfgSyncPlugin {
 
+    /** Positions configuration synchronization after analytics and before transmission. */
     public priority = 198;
+    /** Key used to look up the configuration sync plugin and its `extensionConfig` settings. */
     public identifier = "AppInsightsCfgSyncPlugin";
 
+    /** Creates a configuration sync plugin. Set its mode before initialization to select broadcast or receive behavior. */
     constructor() {
         super();
 
@@ -426,13 +430,19 @@ export class CfgSyncPlugin extends BaseTelemetryPlugin implements ICfgSyncPlugin
         });
     }
 
+    /**
+     * Starts the configured broadcast, receive or remote configuration behavior.
+     * @param config - SDK settings, including overrides for the configuration sync plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
-     * Get current configs of current instance.
-     * @param config - current configs
+     * Returns the current configuration held by this synchronization plugin.
      */
     public getCfg(): IConfiguration & IConfig {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -486,6 +496,11 @@ export class CfgSyncPlugin extends BaseTelemetryPlugin implements ICfgSyncPlugin
     //  * Add Part A fields to the event
     //  * @param event - The event that needs to be processed
     //  */
+    /**
+     * Forwards the item to the next plugin in the telemetry pipeline.
+     * @param event - Item received by the configuration sync plugin.
+     * @param itemCtx - Processing context used to continue the current chain.
+     */
     public processTelemetry(event: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

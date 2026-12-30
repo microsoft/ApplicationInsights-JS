@@ -24,18 +24,64 @@ interface ThrottleQueueItem {
     sdkDefaultState?: boolean;
 }
 
+/** Schedules and rate-limits SDK diagnostics and named feature operations using the configured intervals and limits. */
 export class ThrottleMgr {
+    /**
+     * Checks whether the schedule permits processing a message today. This does not override an earlier trigger on the same day.
+     * @param msgId - Diagnostic identifier to check.
+     * @returns Whether the configured interval allows processing.
+     */
     public canThrottle: (msgId: _eInternalMessageId | number) => boolean;
+    /**
+     * Runs an operation only when the named feature is enabled and its throttle permits it.
+     * @param feature - Key shared by `featureOptIn` and `throttleMgrCfg`.
+     * @param callback - Operation to perform when allowed.
+     * @param sdkDefaultState - Default feature state when no opt-in is configured.
+     * @returns The throttle result or `null` when queued or disabled.
+     * @since 3.4.5
+     */
     public useFeature: (feature: string, callback: () => void, sdkDefaultState?: boolean) => IThrottleResult | null;
+    /**
+     * Queues or emits a diagnostic according to its sampling and throttle settings.
+     * @param msgId - Diagnostic identifier and throttle key.
+     * @param message - Diagnostic text to emit.
+     * @param severity - Logging severity for the diagnostic.
+     * @returns The throttle result or `null` when processing is deferred.
+     */
     public sendMessage: (msgId: _eInternalMessageId, message: string, severity?: eLoggingSeverity) => IThrottleResult | null;
+    /** Returns the current throttle settings indexed by diagnostic identifier. */
     public getConfig: () => IThrottleMgrConfig;
+    /**
+     * Checks whether the diagnostic has already triggered for the current UTC day.
+     * @param msgId - Diagnostic identifier to inspect.
+     * @returns Whether the daily trigger has already occurred.
+     */
     public isTriggered: (msgId: _eInternalMessageId | number) => boolean; // this function is to get previous triggered status
+    /** Returns whether work can be processed immediately rather than queued. Initially `false`. */
     public isReady: () => boolean
+    /**
+     * Changes whether pending work can run and optionally drains the queues.
+     * @param isReady - New readiness flag. Defaults to `true`.
+     * @param flushAll - Flush pending work when ready. Defaults to `true`.
+     * @returns The flush result, or `null` when no flush was requested.
+     */
     public onReadyState: (isReady?: boolean, flushAll?: boolean) => boolean;
+    /**
+     * Processes queued messages for one identifier when ready.
+     * @param msgId - Diagnostic queue to drain.
+     * @returns Whether the queue was flushed.
+     */
     public flush: (msgId: _eInternalMessageId | number) => boolean;
+    /** Attempts to drain all queued operations and returns whether all queues were flushed. */
     public flushAll: () => boolean;
+    /** Throttle configuration declared by the manager. Use `getConfig()` to read the active message settings. */
     public config: IThrottleMgrConfig;
 
+    /**
+     * Creates a manager that queues work until it is marked ready.
+     * @param core - Core providing dynamic settings and diagnostic logging.
+     * @param namePrefix - Optional prefix for persisted throttle state.
+     */
     constructor(core: IAppInsightsCore, namePrefix?: string) {
         let _self = this;
         let _canUseLocalStorage: boolean;

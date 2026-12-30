@@ -28,6 +28,7 @@ export interface IInternalStorageItem {
     iN?: string;
 }
 
+/** Settings for sampling, buffering and transmitting telemetry through the Application Insights channel. */
 export interface ISenderConfig {
     /**
      * The url to which payloads will be sent
@@ -71,6 +72,7 @@ export interface ISenderConfig {
      */
     isRetryDisabled: boolean;
 
+    /** Prevents normal sends from using `navigator.sendBeacon`. Unload behavior has separate configuration. */
     isBeaconApiDisabled: boolean;
 
     /**
@@ -95,8 +97,10 @@ export interface ISenderConfig {
      */
     instrumentationKey: string;
 
+    /** Prefix used to distinguish this sender's persisted buffers from those of other SDK instances. */
     namePrefix: string;
 
+    /** Percentage of eligible telemetry to retain. The default of 100 disables sampling. */
     samplingPercentage: number;
 
     /**

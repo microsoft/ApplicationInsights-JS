@@ -178,11 +178,13 @@ function _initOTel(sku: AppInsightsSku, traceName: string, onEnd: (span: IReadab
 }
 
 /**
- * Application Insights API
+ * Browser SDK for automatic dependency and exception tracking and manual analytics.
+ * Call `loadAppInsights()` to initialize the configured plugins and sender before recording telemetry.
  * @group Entrypoint
  * @group Classes
  */
 export class AppInsightsSku implements IApplicationInsights<IConfiguration & IConfig> {
+    /** Loader state whose queued calls and proxy methods are connected to this SDK instance during initialization. */
     public snippet: Snippet;
 
     /**
@@ -190,10 +192,13 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
      */
     public readonly config: IConfiguration & IConfig;
 
+    /** Analytics plugin that handles page views, events, metrics, traces and exceptions for this instance. */
     public readonly appInsights: ApplicationInsights;
 
+    /** Core that owns this instance's configuration, plugin pipeline and transmission channels. */
     public readonly core: IAppInsightsCore<IConfiguration & IConfig>;
 
+    /** Shared application, user, session and operation context applied to outgoing telemetry. */
     public readonly context: Common_ITelemetryContext;
 
     /**
@@ -210,6 +215,18 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
 
     public readonly otelApi: IOTelApi;
 
+    /**
+     * Creates the browser SDK without starting automatic collection. Call {@link ApplicationInsights.loadAppInsights} to initialize it.
+     * @param snippet - Configuration and any calls queued by the loader.
+     * @example
+     * ```ts
+     * import { ApplicationInsights } from "@microsoft/applicationinsights-web";
+     *
+     * const sdk = new ApplicationInsights({ config: { connectionString: "YOUR_CONNECTION_STRING" } });
+     * sdk.loadAppInsights();
+     * sdk.trackPageView({ name: "Catalog" });
+     * ```
+     */
     constructor(snippet: Snippet) {
         // NOTE!: DON'T set default values here, instead set them in the _initDefaults() function as it is also called during teardown()
         let dependencies: DependenciesPlugin;
@@ -865,9 +882,17 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
     }
 
     /**
-     * Log a user action or other occurrence.
-     * @param event - event to be sent
-     * @param customProperties - properties that would be included as part of the event
+     * Records a named action. Use a stable name and put per-occurrence details in properties or measurements.
+     * @param event - Name, dimensions and numeric measurements for this occurrence.
+     * @param customProperties - Additional dimensions to include with the event.
+     * @example
+     * ```ts
+     * import type { ApplicationInsights } from "@microsoft/applicationinsights-web";
+     *
+     * function recordSearch(sdk: ApplicationInsights, count: number) {
+     *     sdk.trackEvent({ name: "SearchCompleted", measurements: { resultCount: count } });
+     * }
+     * ```
      */
     public trackEvent(event: IEventTelemetry, customProperties?: ICustomProperties) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -954,6 +979,10 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Starts timing a custom event. Call `stopTrackEvent` with the same name to record its duration.
+     * @param name - Event name that identifies this timer. Use distinct names for overlapping timers.
+     */
     public startTrackEvent(name?: string): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -968,6 +997,11 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Registers a callback that can enrich or filter each item before the SDK sends it to the channels.
+     * @param telemetryInitializer - Modify the item in place or return `false` to discard it.
+     * @returns A handle whose `remove()` method unregisters this callback.
+     */
     public addTelemetryInitializer(telemetryInitializer: (item: ITelemetryItem) => boolean | void): ITelemetryInitializerHandler {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
@@ -998,7 +1032,7 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
 
     /**
      * Log a dependency call (e.g. ajax)
-     * @param dependencyData - dependency data object
+     * @param dependency - Dependency identifiers, timing and outcome to report.
      */
     public trackDependencyData(dependency: IDependencyTelemetry): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1007,18 +1041,10 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
     // Misc
 
     /**
-     * Attempt to flush data immediately; If executing asynchronously (the default) and
-     * you DO NOT pass a callback function then a [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
-     * will be returned which will resolve once the flush is complete. The actual implementation of the `IPromise`
-     * will be a native Promise (if supported) or the default as supplied by [ts-async library](https://github.com/nevware21/ts-async)
-     * @param async - send data asynchronously when true
-     * @param callBack - if specified, notify caller when send is complete, the channel should return true to indicate to the caller that it will be called.
-     * If the caller doesn't return true the caller should assume that it may never be called.
-     * @returns - If a callback is provided `true` to indicate that callback will be called after the flush is complete otherwise the caller
-     * should assume that any provided callback will never be called, Nothing or if occurring asynchronously a
-     * [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) which will be resolved once the unload is complete,
-     * the [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) will only be returned when no callback is provided
-     * and async is true.
+     * Requests an immediate flush of buffered telemetry without unloading the SDK.
+     * @param async - Allow asynchronous delivery. Defaults to `true`.
+     * @param callBack - Called when all channels report completion. This is not a delivery receipt.
+     * @returns A promise when flushing asynchronously without a callback, otherwise nothing.
      */
     public flush(async?: boolean, callBack?: () => void): void | IPromise<void> {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1036,6 +1062,8 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
     /**
      * Initialize this instance of ApplicationInsights
      * @param legacyMode - MUST always be false, it is no longer supported from v3.x onwards
+     * @param logger - Optional diagnostic logger to use instead of the default.
+     * @param notificationManager - Optional manager for delivery and performance notifications.
      * @returns The initialized {@link IApplicationInsights} instance
      */
     public loadAppInsights(legacyMode: boolean = false, logger?: IDiagnosticLogger, notificationManager?: INotificationManager): IApplicationInsights {
@@ -1059,18 +1087,25 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Starts polling the diagnostic logger so queued SDK messages can be sent as telemetry. */
     public pollInternalLogs(): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Stops the diagnostic polling timer and processes any remaining log messages. */
     public stopPollingInternalLogs(): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Registers page lifecycle handlers to flush pending telemetry and back up session state before navigation.
+     * @param appInsightsInstance - SDK instance whose channels and session should be saved.
+     */
     public addHousekeepingBeforeUnload(appInsightsInstance: IApplicationInsights): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Returns the built-in sender used to buffer and transmit Application Insights telemetry. */
     public getSender(): Sender {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
@@ -1118,8 +1153,9 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
 
     /**
      * Update the configuration used and broadcast the changes to all loaded plugins
-     * @param newConfig - The new configuration is apply
+     * @param newConfig - Settings to apply to this instance.
      * @param mergeExisting - Should the new configuration merge with the existing or just replace it. Default is to merge.
+     * @since 3.0.0
      */
     public updateCfg<T extends IConfiguration = IConfiguration>(newConfig: T, mergeExisting?: boolean): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1174,16 +1210,17 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
 
     /**
      * Sets the current distributed trace context for this instance if available
+     * @param newTraceCtx - Replacement context, or `null` or `undefined` to clear the current context.
      */
     public setTraceCtx(newTraceCtx: IDistributedTraceContext | null | undefined): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
-     * Watches and tracks changes for accesses to the current config, and if the accessed config changes the
-     * handler will be recalled.
-     * @param handler - The handler to call when the config changes
-     * @returns A watcher handler instance that can be used to remove itself when being unloaded
+     * Runs the handler once initialized and again when a configuration property read by the handler changes.
+     * @param handler - Callback that reads the dynamic settings to observe.
+     * @returns A hook whose `rm()` method stops future notifications.
+     * @since 3.0.0
      */
     public onCfgChange(handler: WatcherFunction<IConfiguration>): IUnloadHook {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

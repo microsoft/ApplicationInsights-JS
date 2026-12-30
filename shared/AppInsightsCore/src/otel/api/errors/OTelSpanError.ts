@@ -7,7 +7,9 @@ import { OpenTelemetryError, OpenTelemetryErrorConstructor, getOpenTelemetryErro
 
 let otelSpanErrorType: OTelSpanErrorConstructor;
 
+/** Failure associated with an operation on a named span. */
 export interface OTelSpanError extends OpenTelemetryError {
+    /** Name of the span on which the operation failed. */
     readonly spanName: string;
 }
 
@@ -18,6 +20,12 @@ interface OTelSpanErrorConstructor extends OpenTelemetryErrorConstructor<OTelSpa
     (message?: string, spanName?: string): OTelSpanError;
 }
 
+/**
+ * Throws an error associated with a specific span operation.
+ * @param message - Explanation of the failure.
+ * @param spanName - Name of the affected span.
+ * @throws An `OTelSpanError` containing the span name.
+ */
 export function throwOTelSpanError(message: string, spanName: string): never {
     if (!otelSpanErrorType) {
         otelSpanErrorType = createCustomError<OTelSpanErrorConstructor>("OTelSpanError", (self, args) => {

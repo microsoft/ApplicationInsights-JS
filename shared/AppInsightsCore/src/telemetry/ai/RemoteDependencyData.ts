@@ -12,16 +12,19 @@ import { RemoteDependencyDataType } from "./DataTypes";
 import { RemoteDependencyEnvelopeType } from "./EnvelopeTypes";
 
 /**
+ * Ingestion payload describing the target, duration and outcome of an outgoing dependency call.
  * @deprecated - will be removed in future releases as this was only used by the applicationinsights-channel-js package.
  * And it no longer uses this class.
  */
 export class RemoteDependencyData implements IRemoteDependencyData, ISerializable {
     /**
+     * Envelope name template for an outgoing dependency call. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant RemoteDependencyEnvelopeType instead.
      */
     public static envelopeType = RemoteDependencyEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for an outgoing dependency call.
      * @deprecated Use the constant RemoteDependencyDataType instead.
      */
     public static dataType = RemoteDependencyDataType;
@@ -108,6 +111,18 @@ export class RemoteDependencyData implements IRemoteDependencyData, ISerializabl
  
     /**
      * Constructs a new instance of the RemoteDependencyData object
+     * @param logger - Receives sanitization diagnostics.
+     * @param id - Identifier for this dependency call.
+     * @param absoluteUrl - Full destination URL.
+     * @param commandName - Command or operation performed.
+     * @param value - Duration in milliseconds.
+     * @param success - Whether the dependency succeeded.
+     * @param resultCode - Result reported by the remote endpoint.
+     * @param method - HTTP request method.
+     * @param requestAPI - Dependency type or request API.
+     * @param correlationContext - Correlation information returned by the service.
+     * @param properties - Custom dependency dimensions.
+     * @param measurements - Numeric observations for this call.
      */
     constructor(logger: IDiagnosticLogger, id: string, absoluteUrl: string, commandName: string, value: number, success: boolean, resultCode: number, method?: string, requestAPI: string = "Ajax", correlationContext?: string, properties?: Object, measurements?: Object) {
         let _self = this;

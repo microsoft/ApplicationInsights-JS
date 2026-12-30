@@ -72,6 +72,10 @@ export function utlDisableStorage() {
     _canUseSessionStorage = false;
 }
 
+/**
+ * Sets the prefix for the temporary key used to verify browser storage availability.
+ * @param storagePrefix - Prefix for subsequent storage probes. An empty string clears it.
+ */
 export function utlSetStoragePrefix(storagePrefix: string) {
     _storagePrefix = storagePrefix || STR_EMPTY;
 }
@@ -97,6 +101,12 @@ export function utlCanUseLocalStorage(reset?: boolean): boolean {
     return _canUseLocalStorage;
 }
 
+/**
+ * Reads an item from local storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @returns The stored string or `null` if the key is missing or storage is unavailable.
+ */
 export function utlGetLocalStorage(logger: IDiagnosticLogger, name: string): string {
     const storage = _getLocalStorageObject();
     if (storage !== null) {
@@ -115,6 +125,13 @@ export function utlGetLocalStorage(logger: IDiagnosticLogger, name: string): str
     return null;
 }
 
+/**
+ * Writes or replaces an item in local storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @param data - String to store under the key.
+ * @returns Whether the write succeeded.
+ */
 export function utlSetLocalStorage(logger: IDiagnosticLogger, name: string, data: string): boolean {
     const storage = _getLocalStorageObject();
     if (storage !== null) {
@@ -134,6 +151,12 @@ export function utlSetLocalStorage(logger: IDiagnosticLogger, name: string, data
     return false;
 }
 
+/**
+ * Removes an item from local storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @returns Whether the removal operation completed, even if the key was already absent.
+ */
 export function utlRemoveStorage(logger: IDiagnosticLogger, name: string): boolean {
     const storage = _getLocalStorageObject();
     if (storage !== null) {
@@ -153,6 +176,11 @@ export function utlRemoveStorage(logger: IDiagnosticLogger, name: string): boole
     return false;
 }
 
+/**
+ * Checks whether the browser allows a session storage write and read.
+ * @param reset - Recheck availability instead of reusing the cached result.
+ * @returns Whether session storage can be used.
+ */
 export function utlCanUseSessionStorage(reset?: boolean): boolean {
     if (reset || _canUseSessionStorage === undefined) {
         _canUseSessionStorage = !!_getVerifiedStorageObject(StorageType.SessionStorage);
@@ -161,6 +189,7 @@ export function utlCanUseSessionStorage(reset?: boolean): boolean {
     return _canUseSessionStorage;
 }
 
+/** Returns the available session storage keys, or an empty array when storage is unavailable. */
 export function utlGetSessionStorageKeys(): string[] {
     const keys: string[] = [];
 
@@ -173,6 +202,12 @@ export function utlGetSessionStorageKeys(): string[] {
     return keys;
 }
 
+/**
+ * Reads an item from session storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @returns The stored string or `null` if the key is missing or storage is unavailable.
+ */
 export function utlGetSessionStorage(logger: IDiagnosticLogger, name: string): string {
     const storage = _getSessionStorageObject();
     if (storage !== null) {
@@ -191,6 +226,13 @@ export function utlGetSessionStorage(logger: IDiagnosticLogger, name: string): s
     return null;
 }
 
+/**
+ * Writes or replaces an item in session storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @param data - String to store under the key.
+ * @returns Whether the write succeeded.
+ */
 export function utlSetSessionStorage(logger: IDiagnosticLogger, name: string, data: string): boolean {
     const storage = _getSessionStorageObject();
     if (storage !== null) {
@@ -210,6 +252,12 @@ export function utlSetSessionStorage(logger: IDiagnosticLogger, name: string, da
     return false;
 }
 
+/**
+ * Removes an item from session storage.
+ * @param logger - Receives diagnostics if the browser rejects the operation.
+ * @param name - Storage key to access.
+ * @returns Whether the removal operation completed, even if the key was already absent.
+ */
 export function utlRemoveSessionStorage(logger: IDiagnosticLogger, name: string): boolean {
     const storage = _getSessionStorageObject();
     if (storage !== null) {

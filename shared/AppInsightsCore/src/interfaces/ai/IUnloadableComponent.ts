@@ -4,6 +4,7 @@
 import { IProcessTelemetryUnloadContext } from "./IProcessTelemetryContext";
 import { ITelemetryUnloadState } from "./ITelemetryUnloadState";
 
+/** Component that releases its resources as part of the SDK unload sequence. */
 export interface IUnloadableComponent {
     /**
     * Teardown / Unload hook to allow implementations to perform some additional unload operations before the BaseTelemetryPlugin

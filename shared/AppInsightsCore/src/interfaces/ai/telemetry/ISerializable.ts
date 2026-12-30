@@ -3,6 +3,7 @@
 
 import { FieldType } from "../../../enums/ai/Enums";
 
+/** Describes the fields the Application Insights serializer should include in the payload. */
 export interface ISerializable {
     /**
      * The set of fields for a serializable object.

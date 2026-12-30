@@ -46,14 +46,14 @@
     },
     "sidebarLinks": {
         "Changelog": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/RELEASES.md",
-        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/shared/AppInsightsCore"
+        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/shared/AppInsightsCore/README.md"
     },
     "navigationLinks": {
         "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/shared/AppInsightsCore",
         "npm": "https://www.npmjs.com/package/@microsoft/applicationinsights-core-js"
     },
     "visibilityFilters": {
-        "protected": false,
+        "protected": true,
         "private": false,
         "inherited": true,
         "external": true

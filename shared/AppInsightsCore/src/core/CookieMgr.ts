@@ -169,6 +169,12 @@ export function safeGetCookieMgr(core: IAppInsightsCore, config?: IConfiguration
     return cookieMgr;
 }
 
+/**
+ * Creates an instance-specific cookie manager that observes changes to cookie settings.
+ * @param rootConfig - SDK configuration containing `cookieCfg` and legacy cookie options.
+ * @param logger - Receives diagnostics when cookie access fails.
+ * @returns A manager for reading, setting and deleting cookies.
+ */
 export function createCookieMgr(rootConfig?: IConfiguration, logger?: IDiagnosticLogger): ICookieMgr {
     let cookieMgrConfig: ICookieMgrConfig;
     let _path: string;
@@ -452,9 +458,11 @@ export function createCookieMgr(rootConfig?: IConfiguration, logger?: IDiagnosti
     return cookieMgr;
 }
 
-/*
-* Helper method to tell if document.cookie object is supported by the runtime
-*/
+/**
+ * Checks and caches whether this runtime exposes `document.cookie`. This does not test whether writes are permitted.
+ * @param logger - Receives diagnostics if reading the cookie property throws.
+ * @returns Whether the cookie property is accessible.
+ */
 export function areCookiesSupported(logger?: IDiagnosticLogger): any {
     if (_supportsCookies === null) {
         _supportsCookies = false;
@@ -537,6 +545,11 @@ function _setCookieValue(name: string, cookieValue: string) {
     }
 }
 
+/**
+ * Checks a browser user agent against known incompatibilities with the `SameSite=None` cookie attribute.
+ * @param userAgent - Browser user agent string.
+ * @returns `true` when the attribute should be omitted for compatibility.
+ */
 export function uaDisallowsSameSiteNone(userAgent: string) {
     if (!isString(userAgent)) {
         return false;

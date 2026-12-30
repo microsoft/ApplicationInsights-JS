@@ -68,12 +68,23 @@ function _logToConsole(func: string, message: string) {
     }
 }
 
+/** Formatted SDK diagnostic queued for delivery as message telemetry. */
 export class _InternalLogMessage{
+    /** Telemetry base type used when converting diagnostic entries to message data. */
     public static dataType: string = "MessageData";
 
+    /** Formatted diagnostic including its identifier and available details. */
     public message: string;
+    /** Diagnostic identifier used to group repeated occurrences. */
     public messageId: _InternalMessageId;
 
+    /**
+     * Formats a diagnostic entry for the internal message queue.
+     * @param msgId - Numeric diagnostic identifier.
+     * @param msg - Explanation of the condition.
+     * @param isUserAct - Whether the application can act on this diagnostic.
+     * @param properties - Additional details to serialize with the message.
+     */
     constructor(msgId: _InternalMessageId, msg: string, isUserAct = false, properties?: Object) {
         let _self = this;
 
@@ -95,12 +106,20 @@ export class _InternalLogMessage{
     }
 }
 
+/**
+ * Obtains a diagnostic logger even when a component has not been initialized.
+ * @param core - Core whose logger should be reused when available.
+ * @param config - Settings for a newly created logger, defaulting to the core configuration.
+ * @returns The existing logger or a new `DiagnosticLogger`.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function safeGetLogger(core: IAppInsightsCore, config?: IConfiguration): IDiagnosticLogger {
     return (core || {} as any).logger || new DiagnosticLogger(config || (core || {}).config);
 }
   
+/** Filters SDK diagnostics by severity and limits the number queued for telemetry. */
 export class DiagnosticLogger implements IDiagnosticLogger {
+    /** Name used to identify the SDK diagnostic logger. */
     public identifier = "DiagnosticLogger";
     
     public readonly dbgMode: boolean;
@@ -110,6 +129,10 @@ export class DiagnosticLogger implements IDiagnosticLogger {
      */
     public queue: _InternalLogMessage[] = [];
 
+    /**
+     * Creates a logger with independent queue and message counts.
+     * @param config - Console and telemetry thresholds and diagnostic message limits.
+     */
     constructor(config?: IConfiguration) {
         /**
          * Count of internal messages sent
@@ -276,7 +299,10 @@ export class DiagnosticLogger implements IDiagnosticLogger {
     /**
      * This method will throw exceptions in debug mode or attempt to log the error as a console warning.
      * @param severity  - The severity of the log message
-     * @param message - The log message.
+     * @param msgId - Numeric identifier for grouping this diagnostic.
+     * @param msg - Explanation of the condition.
+     * @param properties - Optional details to include in the formatted message.
+     * @param isUserAct - Whether the application can take action to resolve the issue.
      */
     public throwInternal(severity: LoggingSeverity, msgId: _InternalMessageId, msg: string, properties?: Object, isUserAct = false) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -346,7 +372,10 @@ function _getLogger(logger: IDiagnosticLogger) {
  * the code.
  * @param logger - The Diagnostic Logger instance to use.
  * @param severity - The severity of the log message
- * @param message  - The log message.
+ * @param msgId - Numeric identifier for grouping this diagnostic.
+ * @param msg - Explanation of the condition.
+ * @param properties - Optional details to include in the formatted message.
+ * @param isUserAct - Whether the application can take action to resolve the issue.
  */
 export function _throwInternal(logger: IDiagnosticLogger, severity: LoggingSeverity, msgId: _InternalMessageId, msg: string, properties?: Object, isUserAct = false) {
     _getLogger(logger).throwInternal(severity, msgId, msg, properties, isUserAct);

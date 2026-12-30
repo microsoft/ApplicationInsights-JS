@@ -10,12 +10,19 @@
  */
 export const DisabledPropertyName: string = "Microsoft_ApplicationInsights_BypassAjaxInstrumentation";
 
+/** Priority boundary the core uses to separate processing plugins from transmission channels. */
 export const ChannelControllerPriority = 500;
 
+/** Property key for the sampling percentage associated with a telemetry item. */
 export const SampleRate = "sampleRate";
+/** Property key used to identify legacy telemetry processing callbacks. */
 export const ProcessLegacy = "ProcessLegacy";
+/** Property key used to store the HTTP method on dependency telemetry. */
 export const HttpMethod = "http.method";
+/** Default Application Insights ingestion origin when a connection string does not specify another endpoint. */
 export const DEFAULT_BREEZE_ENDPOINT = "https://dc.services.visualstudio.com";
+/** Tracking path appended to the Application Insights ingestion origin. */
 export const DEFAULT_BREEZE_PATH = "/v2/track";
+/** Fallback text used when a required telemetry field has no usable value. */
 export const strNotSpecified = "not_specified";
 export const strIkey = "iKey";

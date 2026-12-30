@@ -28,13 +28,16 @@ export const ExtFullVersionString = "1DS-Web-JS-" + ExtVersion;
 
 /**
  * Identifies the version for the extended SDK (legacy constant)
- * @deprecated Use {@link ExtVersion} instead
+ * @deprecated Use `ExtVersion` from the core package instead.
+ * @see [Core reference](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/variables/ExtVersion.html)
  */
 export const Version = ExtVersion;
 
 /**
  * Identifies the full version for the extended SDK (legacy constant)
- * @deprecated Use {@link ExtFullVersionString} instead
+ * @deprecated Use `ExtFullVersionString` from the core package instead.
+ * @see
+ * [Core version](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/variables/ExtFullVersionString.html)
  */
 export const FullVersionString = ExtFullVersionString;
 
@@ -131,6 +134,7 @@ export function isLatency(value: EventLatency | undefined): boolean {
  * @param name - property name                          - The property name.
  * @param property - The property value or an IEventProperty containing value,
  * type ,pii and customer content.
+ * @param stringifyObjects - Whether to serialize object values as JSON strings.
  * @returns IEventProperty containing valid name, value, pii and type or null if invalid.
  */
 export function sanitizeProperty(name: string,
@@ -177,6 +181,13 @@ export function sanitizeProperty(name: string,
     return (property as IEventProperty);
 }
 
+/**
+ * Encodes the classification and data type of a OneCollector property for Common Schema metadata.
+ * @param value - Scalar or array used to infer the field type.
+ * @param kind - Data classification associated with the field.
+ * @param type - Explicit property type when supplied by the caller.
+ * @returns Encoded metadata or `-1` when no metadata is needed.
+ */
 export function getCommonSchemaMetaData(value: string | boolean | number | string[] | number[] | boolean[] | undefined, kind: number | undefined, type?: number | undefined): number {
     let encodedTypeValue = -1;
 
@@ -258,11 +269,11 @@ export function createGuid(style: GuidStyle = GuidStyle.Digits): string {
 
 /**
  * Pass in the objects to merge as arguments.
- * @param obj1 - object to merge.  Set this argument to 'true' for a deep extend.
  * @param obj2 - object to merge.
  * @param obj3 - object to merge.
  * @param obj4 - object to merge.
  * @param obj5 - object to merge.
+ * @param obj - First input object, or `true` to recursively merge nested values.
  * @returns The extended object.
  */
 export function extend(obj?: any, obj2?: any, obj3?: any, obj4?: any, obj5?: any): any {
@@ -313,6 +324,11 @@ export function extend(obj?: any, obj2?: any, obj3?: any, obj4?: any, obj5?: any
 
 export let getTime = perfNow;
 
+/**
+ * Checks whether a value denotes a supported OneCollector field classification.
+ * @param value - Numeric kind to check, including the unset kind.
+ * @returns Whether the kind is recognized.
+ */
 export function isValueKind(value: number | undefined): boolean {
     // Always assume that it's a number (no type checking) for performance as this is used during the JSON serialization
     if (value === eValueKind.NotSet || ((value > eValueKind.NotSet && value <= eValueKind.Pii_IPV4AddressLegacy) || value === eValueKind.CustomerContent_GenericContent)) {
@@ -343,10 +359,20 @@ function isSafariOrFirefox(): boolean {
     return false;
 }
 
+/**
+ * Checks whether a OneCollector array property contains any elements.
+ * @param value - Array to inspect. The caller must supply an array.
+ * @returns `true` for nonempty arrays. Element types are not validated.
+ */
 export function isArrayValid(value: any[]): boolean {
     return value.length > 0;
 }
 
+/**
+ * Records the current processing start time in `timings.processTelemetryStart` on the item.
+ * @param event - Item to update in place.
+ * @param identifier - Plugin identifier used as the timing key.
+ */
 export function setProcessTelemetryTimings(event: ITelemetryItem, identifier: string): void {
     var evt = event as IExtendedTelemetryItem;
     evt.timings = evt.timings || {};

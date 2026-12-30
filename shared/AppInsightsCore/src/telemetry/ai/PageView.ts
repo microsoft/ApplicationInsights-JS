@@ -14,13 +14,16 @@ import {
 import { PageViewDataType } from "./DataTypes";
 import { PageViewEnvelopeType } from "./EnvelopeTypes";
 
+/** Ingestion payload for a page visit, including its name, location, duration and correlation ID. */
 export class PageView implements IPageViewData, ISerializable {
     /**
+     * Envelope name template for a page view. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant PageViewEnvelopeType instead.
      */
     public static envelopeType = PageViewEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for a page view.
      * @deprecated Use the constant PageViewDataType instead.
      */
     public static dataType = PageViewDataType;
@@ -72,6 +75,14 @@ export class PageView implements IPageViewData, ISerializable {
  
     /**
      * Constructs a new instance of the PageEventTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param name - Display name of the page.
+     * @param url - Page location.
+     * @param durationMs - Elapsed time in milliseconds.
+     * @param properties - Additional page dimensions.
+     * @param measurements - Numeric observations for the page view.
+     * @param id - Identifier used for correlation.
+     * @param config - URL redaction settings.
      */
     constructor(logger: IDiagnosticLogger, name?: string, url?: string, durationMs?: number, properties?: {[key: string]: string},
         measurements?: {[key: string]: number}, id?: string, config?: IConfiguration) {

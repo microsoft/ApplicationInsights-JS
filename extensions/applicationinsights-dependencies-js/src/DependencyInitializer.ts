@@ -1,6 +1,7 @@
 import { IDependencyTelemetry } from "@microsoft/applicationinsights-core-js";
 import { IDependencyHandler } from "./DependencyListener";
 
+/** Dependency telemetry and request context available for enrichment or filtering before tracking. */
 export interface IDependencyInitializerDetails {
 
     /**
@@ -33,9 +34,11 @@ export interface IDependencyInitializerDetails {
 /**
  * The initializer function that will be called, if it returns false the event will be dropped and not reported
  * or counted against the `maxAjaxCallsPerView`.
+ * @param item - Dependency telemetry and request context to inspect before tracking.
  */
 export declare type DependencyInitializerFunction = (item: IDependencyInitializerDetails) => boolean | void;
 
+/** Handle for removing an initializer registered before dependency telemetry is submitted. */
 export interface IDependencyInitializerHandler extends IDependencyHandler {
 }
 

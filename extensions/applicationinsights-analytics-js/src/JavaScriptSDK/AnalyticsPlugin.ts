@@ -99,15 +99,23 @@ function _updateStorageUsage(extConfig: IAnalyticsConfig) {
     }
 }
 
+/** Tracks application events, page views, metrics and errors and installs the configured browser event handlers. */
 export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights, IAppInsightsInternal {
+    /** SDK build version reported by this plugin. */
     public static Version = "#version#"; // Not currently used anywhere
 
+    /** Key used to look up the analytics plugin and its `extensionConfig` settings. */
     public identifier: string = AnalyticsPluginIdentifier; // do not change name or priority
+    /** Runs after the properties and dependency plugins and before the transmission channels. */
     public priority: number = 180; // take from reserved priority range 100- 200
+    /** Current configuration used for automatic collection and manual tracking. */
     public readonly config: IConfig & IConfiguration;
+    /** Pending initialization callbacks associated with the analytics plugin. */
     public queue: Array<() => void>;
+    /** Milliseconds to wait after a route change before recording a page view so the document can update. Defaults to 500. */
     public autoRoutePVDelay = 500; // ms; Time to wait after a route change before triggering a pageview to allow DOM changes to take place
 
+    /** Creates the analytics plugin. Register it with the core to enable the configured browser instrumentation. */
     constructor() {
         super();
         let _eventTracking: ITiming;
@@ -995,10 +1003,20 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
         return null;
     }
     
+    /**
+     * Forwards the item to the next plugin in the telemetry pipeline.
+     * @param env - Item received by the analytics plugin.
+     * @param itemCtx - Processing context used to continue the current chain.
+     */
     public processTelemetry(env: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Records a named user action or application event.
+     * @param event - Event name and optional properties and measurements.
+     * @param customProperties - Additional dimensions for this occurrence.
+     */
     public trackEvent(event: IEventTelemetry, customProperties?: ICustomProperties): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -1022,23 +1040,19 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
     }
 
     /**
-     * @description Log a diagnostic message
-     * @param trace - the trace message
-     * @param customProperties - Additional custom properties to include in the event
+     * Records a diagnostic message at the specified severity.
+     * @param trace - Message and optional severity level.
+     * @param customProperties - Additional dimensions for filtering the trace.
      */
     public trackTrace(trace: ITraceTelemetry, customProperties?: ICustomProperties): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
-     * @description Log a numeric value that is not associated with a specific event. Typically
-     * used to send regular reports of performance indicators. To send single measurement, just
-     * use the name and average fields of {@link IMetricTelemetry}. If you take measurements
-     * frequently, you can reduce the telemetry bandwidth by aggregating multiple measurements
-     * and sending the resulting average at intervals
-     * @param metric - input object argument. Only name and average are mandatory.
-     * @param customProperties - additional data used to filter metrics in the
-     * portal. Defaults to empty.
+     * Records one numeric sample or an aggregate of several samples.
+     * For frequent measurements, aggregate the samples and report the average and sample count at intervals.
+     * @param metric - Metric name, average and optional sample count, range and standard deviation.
+     * @param customProperties - Additional dimensions used to group the metric.
      */
     public trackMetric(metric: IMetricTelemetry, customProperties?: ICustomProperties): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1046,9 +1060,9 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
 
     /**
      * Logs that a page or other item was viewed.
-     * @param IPageViewTelemetry - The string you used as the name in startTrackPage. Defaults to the document title.
      * @param customProperties - Additional data used to filter events and metrics. Defaults to empty.
      * If a user wants to provide duration for pageLoad, it'll have to be in pageView.properties.duration
+     * @param pageView - Page identity and optional timing information. Defaults to the current page.
      */
     public trackPageView(pageView?: IPageViewTelemetry, customProperties?: ICustomProperties) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1098,7 +1112,7 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
      * @param name - The string you used as the name in startTrackPage. Defaults to the document title.
      * @param url - String - a relative or absolute URL that identifies the page or other item. Defaults to the window location.
      * @param properties - map[string, string] - additional data used to filter pages and metrics in the portal. Defaults to empty.
-     * @param measurements - map[string, number] - metrics associated with this page, displayed in Metrics Explorer on the portal. Defaults to empty.
+     * @param measurement - Numeric measurements to attach to the timed page view.
      */
     public stopTrackPage(name?: string, url?: string, properties?: { [key: string]: string }, measurement?: { [key: string]: number }) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1127,18 +1141,30 @@ export class AnalyticsPlugin extends BaseTelemetryPlugin implements IAppInsights
     }
 
     /**
-     * @description Custom error handler for Application Insights Analytics
-     * @param exception - The exception item to be sent
+     * Reports an uncaught browser error using the details captured by the global error handler.
+     * @param exception - Error message, source location and available error object.
      */
     public _onerror(exception: IAutoExceptionTelemetry): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Registers a callback that can enrich or filter each item before the SDK sends it to the channels.
+     * @param telemetryInitializer - Modify the item in place or return `false` to discard it.
+     * @returns A handle whose `remove()` method unregisters this callback.
+     */
     public addTelemetryInitializer(telemetryInitializer: (item: ITelemetryItem) => boolean | void): ITelemetryInitializerHandler {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Installs the configured error and navigation handlers and prepares page view tracking.
+     * @param config - SDK settings, including overrides for the analytics plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

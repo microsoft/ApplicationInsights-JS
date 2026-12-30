@@ -2,30 +2,25 @@
 // Licensed under the MIT License.
 
 /**
- * Configuration for extra exceptions information sent with the exception telemetry.
+ * Optional script and application log details to include with exception telemetry.
  * @example
- * ```js
- * const appInsights = new ApplicationInsights({
-      config: {
-          connectionString: 'InstrumentationKey=YOUR_INSTRUMENTATION_KEY_GOES_HERE',
-          expCfg: {
-              inclScripts: true,
-              expLog : () => {
-                  return {logs: ["log info 1", "log info 2"]};
-              },
-              maxLogs : 100
-          }
-      }
-  });
-  appInsights.trackException({error: new Error(), severityLevel: SeverityLevel.Critical});
-* ```
- * @interface IExceptionConfig
+ * ```ts
+ * import { ApplicationInsights } from "@microsoft/applicationinsights-web";
+ *
+ * const sdk = new ApplicationInsights({
+ *     config: {
+ *         connectionString: "YOUR_CONNECTION_STRING",
+ *         expCfg: { inclScripts: false, maxLogs: 5, expLog: () => ({ logs: ["Catalog opened"] }) }
+ *     }
+ * });
+ * sdk.loadAppInsights();
+ * sdk.trackException({ exception: new Error("Catalog unavailable") });
+ * ```
  */
 export interface IExceptionConfig{
     /**
-     * If set to true, when exception is sent out, the SDK will also send out all scripts basic info that are loaded on the page.
-     * Notice: This would increase the size of the exception telemetry.
-     * @defaultvalue true
+     * Include script URLs and loading attributes from the document. This increases the exception payload size.
+     * @defaultValue false
      */
     inclScripts?: boolean;
 

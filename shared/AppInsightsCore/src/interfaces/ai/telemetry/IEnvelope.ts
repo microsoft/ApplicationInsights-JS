@@ -3,6 +3,7 @@
 
 import { ISerializable } from "./ISerializable";
 
+/** Application Insights ingestion envelope containing the destination, common tags and typed telemetry data. */
 export interface IEnvelope extends ISerializable {
 
     /**

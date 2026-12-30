@@ -3,6 +3,7 @@
 
 import { createEnumStyle } from "../EnumHelperFuncs";
 
+/** Core initialization state, including pending destination settings and active or inactive delivery. */
 export const enum eActiveStatus {
    
     // None
@@ -24,10 +25,12 @@ export const enum eActiveStatus {
      PENDING = 3,
 }
 
+/** Core initialization state, including pending destination settings and active or inactive delivery. */
 export const ActiveStatus = (/* @__PURE__ */ createEnumStyle<typeof eActiveStatus>({
     NONE: eActiveStatus.NONE,
     PENDING: eActiveStatus.PENDING,
     INACTIVE: eActiveStatus.INACTIVE,
     ACTIVE: eActiveStatus.ACTIVE
 }));
+/** A numeric code from `eActiveStatus` or its equivalent number supplied by a JavaScript caller. */
 export type ActiveStatus = number | eActiveStatus;

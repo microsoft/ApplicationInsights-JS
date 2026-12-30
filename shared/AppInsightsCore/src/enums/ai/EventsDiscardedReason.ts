@@ -37,9 +37,7 @@ export const enum eEventsDiscardedReason {
      BeaconSendFailure = 6
  }
 
-/**
- * The EventsDiscardedReason enumeration contains a set of values that specify the reason for discarding an event.
- */
+/** Reasons reported to notification listeners when the SDK drops telemetry items. */
 export const EventsDiscardedReason = (/* @__PURE__ */ createEnumStyle<typeof eEventsDiscardedReason>({
     /**
      * Unknown.
@@ -77,6 +75,7 @@ export const EventsDiscardedReason = (/* @__PURE__ */ createEnumStyle<typeof eEv
     BeaconSendFailure: eEventsDiscardedReason.BeaconSendFailure
 }));
 
+/** A numeric code from `eEventsDiscardedReason` or its equivalent number supplied by a JavaScript caller. */
 export type EventsDiscardedReason = number | eEventsDiscardedReason;
 
 
@@ -105,9 +104,7 @@ export const enum eBatchDiscardedReason {
      MaxInStorageTimeExceeded = 3
 }
 
-/**
- *  The eBatchDiscardedReason enumeration contains a set of values that specify the reason for discarding offline batches.
- */
+/** Reason a stored batch was discarded rather than delivered. */
 export const BatchDiscardedReason = (/* @__PURE__ */ createEnumStyle<typeof eBatchDiscardedReason>({
     /**
      * Unknown.
@@ -131,4 +128,5 @@ export const BatchDiscardedReason = (/* @__PURE__ */ createEnumStyle<typeof eBat
     
 }));
 
+/** A numeric code from `eBatchDiscardedReason` or its equivalent number supplied by a JavaScript caller. */
 export type BatchDiscardedReason = number | eBatchDiscardedReason;

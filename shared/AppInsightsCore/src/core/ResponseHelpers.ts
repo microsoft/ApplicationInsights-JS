@@ -12,6 +12,7 @@ import { getJSON } from "../utils/EnvUtils";
 /**
  * Parses the response from the backend.
  * @param response - XMLHttpRequest or XDomainRequest response
+ * @param diagLog - Logger for invalid or malformed ingestion responses.
  */
 export function parseResponse(response: any, diagLog?: IDiagnosticLogger): IBackendResponse {
     try {

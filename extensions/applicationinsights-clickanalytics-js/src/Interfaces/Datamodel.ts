@@ -30,6 +30,7 @@ export interface IClickAnalyticsConfiguration {
     dataTags?: ICustomDataTags;
     /**
      * Validator to use for the data-bhvr value
+     * @param value - Behavior value read from the clicked element.
      */
     behaviorValidator?: (value: string | number) => string | number;
     /**
@@ -138,10 +139,13 @@ export interface IValueCallback {
     pageName?: () => string;
     /**
      * A callback function to augument the default pageTags collected during pageAction event.
+     * @param element - Element associated with the page action.
      */
     pageActionPageTags?: (element?: Element) => IPageTags;
     /**
      * A callback function to populate customized contentName.
+     * @param element - Element whose content name is being derived.
+     * @param useDefaultContentName - Whether automatic content name collection is enabled.
      */
     contentName?: (element?: any, useDefaultContentName?: boolean) => string;
 }

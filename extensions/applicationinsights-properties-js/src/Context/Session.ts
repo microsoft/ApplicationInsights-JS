@@ -13,20 +13,32 @@ const ACQUISITION_SPAN = 86400000; // 24 hours in ms
 const RENEWAL_SPAN = 1800000; // 30 minutes in ms
 const COOKIE_UPDATE_INTERVAL = 60000 // 1 minute in ms
 
+/** Session lifetime, identifier generation and cookie settings used by the session manager. */
 export interface ISessionConfig {
+    /** Maximum inactivity interval in milliseconds before the next activity starts a new session. */
     readonly sessionRenewalMs?: number;
+    /** Maximum session lifetime in milliseconds, measured from acquisition even if the user remains active. */
     readonly sessionExpirationMs?: number;
+    /** Prefix used to distinguish persisted session state for SDK instances sharing a site. */
     readonly namePrefix?: string;
+    /** Suffix appended to the session cookie name to isolate sessions on the same domain. */
     readonly sessionCookiePostfix?: string;
+    /** Requested character length of newly generated session identifiers. */
     readonly idLength?: number;
+    /**
+     * Custom session ID generator. Receives the configured identifier length and returns the new ID.
+     * @param idLength - Requested number of characters in the generated session identifier.
+     */
     readonly getNewId?: (idLength?: number) => string;
 
     /**
+     * Domain previously used to scope the session cookie.
      * @deprecated Avoid using this value to override the cookie manager cookie domain.
      */
     cookieDomain?: string;
 }
 
+/** Session identifier and timestamps used to determine when a session must be renewed. */
 export class Session implements ISession {
     /**
      * The session ID.
@@ -47,10 +59,17 @@ export class Session implements ISession {
     public renewalDate?: number;
 }
 
+/** Maintains the automatic session across page loads and renews it on inactivity or expiration. */
 export class _SessionManager implements ISessionManager {
 
     public automaticSession: Session;
 
+    /**
+     * Creates a session manager that uses the configured cookie and storage settings.
+     * @param config - Session timeouts and identifier options.
+     * @param core - SDK instance providing the cookie manager and diagnostics.
+     * @param unloadHookContainer - Tracks subscriptions to release on unload.
+     */
     constructor(config: ISessionConfig, core?: IAppInsightsCore, unloadHookContainer?: IUnloadHookContainer) {
         let self = this;
         let _storageNamePrefix: string;

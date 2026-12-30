@@ -3,6 +3,7 @@
 
 import { createEnumStyle } from "../EnumHelperFuncs";
 
+/** Standard dependency categories used to describe external calls, such as HTTP and SQL. */
 export const enum eDependencyTypes {
     InProc = "InProc",
     QueueMessage = "Queue Message",
@@ -12,9 +13,7 @@ export const enum eDependencyTypes {
     Wcf = "WCF Service",
 }
 
-/**
- * The EventsDiscardedReason enumeration contains a set of values that specify the reason for discarding an event.
- */
+/** Standard dependency categories used to describe external calls, such as HTTP and SQL. */
 export const DependencyTypes = (/* @__PURE__ */ createEnumStyle<typeof eDependencyTypes>({
     /**
      * InProc
@@ -47,4 +46,5 @@ export const DependencyTypes = (/* @__PURE__ */ createEnumStyle<typeof eDependen
     Wcf: eDependencyTypes.Wcf
 }));
 
+/** A predefined dependency category or a custom technology name. */
 export type DependencyTypes = string | eDependencyTypes;

@@ -25,10 +25,12 @@ export const enum eOTelSpanStatusCode {
 }
   
 
+/** Outcome codes for a span, independent of protocol-specific response codes. */
 export const OTelSpanStatusCode = (/* @__PURE__ */createEnumStyle<typeof eOTelSpanStatusCode>({
     UNSET: eOTelSpanStatusCode.UNSET,
     OK: eOTelSpanStatusCode.OK,
     ERROR: eOTelSpanStatusCode.ERROR
 }));
 
+/** A numeric code from `eOTelSpanStatusCode` or its equivalent number supplied by a JavaScript caller. */
 export type OTelSpanStatusCode = number | eOTelSpanStatusCode;

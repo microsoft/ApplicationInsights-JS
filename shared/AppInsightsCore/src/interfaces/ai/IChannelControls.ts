@@ -20,6 +20,7 @@ export interface IInternalOfflineSupport {
     getUrl: () => string;
     /**
      * Create payload data
+     * @param data - Serialized telemetry body to wrap with the destination and headers.
      * @returns IPayloadData
      */
     createPayload: (data: string | Uint8Array) => IPayloadData;
@@ -103,4 +104,5 @@ export interface IChannelControls extends ITelemetryPlugin {
 
 }
 
+/** Legacy channel priority constant. The core uses `ChannelControllerPriority` when separating channels from plugins. */
 export const MinChannelPriorty: number = 100;

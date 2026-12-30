@@ -94,6 +94,7 @@ export function setEnableEnvMocks(enabled: boolean) {
  * Returns the global location object if it is present otherwise null.
  * This helper is used to access the location object without causing an exception
  * "Uncaught ReferenceError: location is not defined"
+ * @param checkForMock - Whether to check for an enabled mock location before reading the global location.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function getLocation(checkForMock?: boolean): Location | null {
@@ -201,6 +202,7 @@ export function isIE() {
 
 /**
  * Gets IE version returning the document emulation mode if we are running on IE, or null otherwise
+ * @param userAgentStr - User agent to inspect instead of the browser's current value.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function getIEVersion(userAgentStr: string = null): number {
@@ -223,6 +225,11 @@ export function getIEVersion(userAgentStr: string = null): number {
     return null;
 }
 
+/**
+ * Checks for the Safari token in a user agent. Other browsers may also contain this token.
+ * @param userAgentStr - User agent to inspect, defaulting to the current browser.
+ * @returns Whether the string contains `safari`, ignoring case.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function isSafari(userAgentStr ?: string) {
     if (!userAgentStr || !isString(userAgentStr)) {
@@ -270,6 +277,7 @@ export function isFetchSupported(withKeepAlive?: boolean): boolean {
     return isSupported;
 }
 
+/** Returns whether the host supports XDomainRequest and lacks XMLHttpRequest support for credentialed CORS. */
 /*#__NO_SIDE_EFFECTS__*/
 export function useXDomainRequest(): boolean | undefined {
     if (!_useXDomainRequest) {
@@ -395,6 +403,12 @@ export function findNamedServerTimings(name: string): string[] {
 }
 
 // TODO: should reuse this method for analytics plugin
+/**
+ * Dispatches an event when the target supports browser event delivery.
+ * @param target - Object that should receive the event.
+ * @param evnt - Event to dispatch.
+ * @returns Whether dispatch was invoked, regardless of whether a listener canceled the event.
+ */
 export function dispatchEvent(target:EventTarget, evnt: Event | CustomEvent): boolean {
     if (target && target.dispatchEvent && evnt) {
         target.dispatchEvent(evnt);
@@ -404,6 +418,12 @@ export function dispatchEvent(target:EventTarget, evnt: Event | CustomEvent): bo
 }
 
 
+/**
+ * Creates a custom event without dispatching it, falling back to the document API in legacy browsers.
+ * @param eventName - Event type to register with listeners.
+ * @param details - Data to include with the event.
+ * @returns A custom event or `null` when neither creation API is available.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function createCustomDomEvent(eventName: string, details?: any): CustomEvent {
     let event: CustomEvent = null;
@@ -421,6 +441,13 @@ export function createCustomDomEvent(eventName: string, details?: any): CustomEv
     return event;
 }
 
+/**
+ * Broadcasts a custom event on the global object with configuration and caller-supplied details.
+ * @param evtName - Event name observed by receivers.
+ * @param cfg - Configuration to expose as `cfg` in the event detail.
+ * @param customDetails - Extra data to expose as `customDetails`.
+ * @returns `false` when custom events are unavailable or dispatch fails.
+ */
 export function sendCustomEvent(evtName: string, cfg?: any, customDetails?: any): boolean {
     let global = getGlobal();
     if (global && (global as any).CustomEvent) {

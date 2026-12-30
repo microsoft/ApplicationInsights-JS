@@ -109,7 +109,7 @@ export function isMiddleClick(evt: any): boolean {
 }
 
 /**
- *  Determines whether an event is a keyboard enter or not
+ * Determines whether an event is a keyboard enter or not
  * @param evt - Keyboard event
  * @returns true if the event is a keyboard enter
  */
@@ -124,7 +124,7 @@ export function isKeyboardEnter(evt: KeyboardEvent): boolean {
 }
 
 /**
- *  Determines whether an event is a keyboard space or not
+ * Determines whether an event is a keyboard space or not
  * @param evt - Keyboard event
  * @returns true if the event is a space enter
  */
@@ -139,7 +139,7 @@ export function isKeyboardSpace(evt: KeyboardEvent) {
 }
 
 /**
- *  Determines whether the elemt have a DNT(Do Not Track) tag
+ * Determines whether the elemt have a DNT(Do Not Track) tag
  * @param element - DOM element
  * @param doNotTrackFieldName - DOM element
  * @returns true if the element must not be tarcked
@@ -234,7 +234,7 @@ export function extractFieldFromObject(obj: Object, fieldName: string): string {
 }
 
 /**
- *  Adds surrounding square brackets to the passed in text
+ * Adds surrounding square brackets to the passed in text
  * @param str - Input string
  * @returns String with surrounding brackets
  */
@@ -249,10 +249,28 @@ export function validateContentNamePrefix ( config: IClickAnalyticsConfiguration
     return isValueAssigned(config.dataTags.customDataPrefix) && (config.dataTags.customDataPrefix.indexOf(defaultDataPrefix) === 0);
 }
 
+/**
+ * Creates a lookup function for mapping page action keys to behavior values.
+ * @param map - Object indexed by the behavior keys used in page markup.
+ * @returns A function that returns the mapped value or an empty string for a missing or falsy entry.
+ */
 export function BehaviorMapValidator (map: any) {
     return (key: string)  => map[key] || "";
 }
 
+/**
+ * Creates a case-sensitive allowlist for page action behaviors.
+ * @param behaviorArray - Accepted behavior strings.
+ * @returns A function that returns the matching string or an empty string for an unknown behavior.
+ * @example
+ * ```ts
+ * import { BehaviorValueValidator } from "@microsoft/applicationinsights-clickanalytics-js";
+ *
+ * const validate = BehaviorValueValidator(["Open", "Save"]);
+ * validate("Save"); // "Save"
+ * validate("Delete"); // ""
+ * ```
+ */
 export function BehaviorValueValidator (behaviorArray: string[]) {
     return (key: string) => {
         let result;
@@ -267,6 +285,11 @@ export function BehaviorValueValidator (behaviorArray: string[]) {
 
 }
 
+/**
+ * Creates a lookup function for resolving behavior keys against an enum object.
+ * @param enumObj - Runtime enum indexed by behavior key.
+ * @returns A function that returns the enum value or an empty string for a missing or falsy entry.
+ */
 export function BehaviorEnumValidator (enumObj: any) {
     return (key: string)  => enumObj[key] || "";
 }

@@ -18,7 +18,13 @@ import { WebStorageProvider } from "./Providers/WebStorageProvider";
 const MaxStorageProviderConfig = 2;
 const NoProviderErrMsg = "No provider is available";
 
+/** Coordinates offline storage, retry decisions and transmission through the selected provider. */
 export class OfflineBatchHandler implements IOfflineBatchHandler {
+    /**
+     * Creates a batch handler. Initialize it with a storage provider before use.
+     * @param logger - Receives storage and transmission diagnostics.
+     * @param unloadHookContainer - Collects hooks that should be removed on unload.
+     */
     constructor(logger?: IDiagnosticLogger, unloadHookContainer?: IUnloadHookContainer) {
         dynamicProto(OfflineBatchHandler, this, (_self) => {
             let _isInitialized: boolean;
@@ -404,6 +410,7 @@ export class OfflineBatchHandler implements IOfflineBatchHandler {
 
     /**
      * Initializes the provider using the config
+     * @param providerContext - Storage configuration, endpoint and pipeline services for the provider.
      * @returns True if the provider is initialized and available for use otherwise false
      */
     public initialize(providerContext: ILocalStorageProviderContext) {
@@ -412,26 +419,56 @@ export class OfflineBatchHandler implements IOfflineBatchHandler {
     }
 
   
+    /**
+     * Persists a serialized request for a later send attempt.
+     * @param batch - Payload, destination and headers to retain.
+     * @param cb - Receives the storage result.
+     * @param sync - Requests synchronous storage where supported, for example during unload.
+     * @returns The storage result, a promise for it, or `undefined` when no operation starts.
+     */
     public storeBatch(batch: IPayloadData, cb?: OfflineBatchStoreCallback, sync?: boolean): undefined | IOfflineBatchStoreResponse | IPromise<IOfflineBatchStoreResponse> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Attempts to send the next stored batch and applies the configured retry policy on failure.
+     * @param cb - Receives the send status and associated data.
+     * @param sync - Requests synchronous processing where supported.
+     * @param xhrOverride - Transport used to post the stored payload.
+     * @param cnt - Reserved batch count. The current implementation requests one batch at a time.
+     * @returns The send result, a promise for it, or `undefined` when no operation starts.
+     */
     public sendNextBatch(cb?: OfflineBatchCallback, sync?: boolean, xhrOverride?: IXHROverride, cnt?: number): undefined | IOfflineBatchResponse | IPromise<IOfflineBatchResponse> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;
 
     }
+    /**
+     * Checks for a pending batch without removing it from storage.
+     * @param callback - Receives whether a batch is available.
+     * @returns The availability flag, a promise for it, or `undefined` if the check cannot run.
+     */
     public hasStoredBatch(callback?: (hasBatches: boolean) => void): undefined | boolean | IPromise<boolean> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;
     }
     
+    /**
+     * Clears stored batches, including those that have not been transmitted.
+     * @param cb - Receives the number of removed batches when cleanup completes.
+     * @returns The cleanup result, a promise for it, or `undefined` if no result is available.
+     */
     public cleanStorage(cb?:(res: IOfflineBatchCleanResponse) => void ): undefined | IOfflineBatchCleanResponse | IPromise<IOfflineBatchCleanResponse> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Releases the handler's storage providers and clears its references to the pipeline.
+     * @param unloadCtx - Pipeline context for this unload operation.
+     * @param unloadState - Reason and execution mode for unloading.
+     */
     public teardown (unloadCtx?: IProcessTelemetryUnloadContext, unloadState?: ITelemetryUnloadState) {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;

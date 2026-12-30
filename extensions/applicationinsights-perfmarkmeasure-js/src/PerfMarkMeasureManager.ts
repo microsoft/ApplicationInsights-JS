@@ -12,8 +12,14 @@ const strCtxMarkName = "prf-mark";
 const strCtxMarkEndName = "prf-mark-end";
 const strCtxMeasureName = "prf-measure";
 
+/** Performance manager that publishes SDK timings as browser User Timing marks and measures. */
 export class PerfMarkMeasureManager extends PerfManager {
 
+    /**
+     * Creates a manager that can mirror SDK performance events to the browser timeline.
+     * @param config - Options for selecting and naming marks and measures.
+     * @param manager - Notification manager to receive completed performance events.
+     */
     constructor(config?: IPerfMarkMeasureConfiguration, manager?: INotificationManager ) {
         super(manager);
 
@@ -124,8 +130,8 @@ export class PerfMarkMeasureManager extends PerfManager {
      * Create a new event and start timing, the manager may return null/undefined to indicate that it does not
      * want to monitor this source event.
      * @param src - The source name of the event
-     * @param payloadDetails - An optional callback function to fetch the payload details for the event.
      * @param isAsync - Is the event occurring from a async event
+     * @param payload - Optional callback that supplies operation details on demand.
      */
     public create(src: string, payload?: any, isAsync?: boolean): IPerfEvent | null | undefined {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

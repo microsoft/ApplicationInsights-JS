@@ -9,6 +9,7 @@ export interface IInternalLogMessage {
     messageId: _InternalMessageId;
 }
 
+/** Routes SDK diagnostics to the console or internal telemetry queue according to the configured severity limits. */
 export interface IDiagnosticLogger {
 
     /**
@@ -26,7 +27,10 @@ export interface IDiagnosticLogger {
     /**
      * This method will throw exceptions in debug mode or attempt to log the error as a console warning.
      * @param severity - The severity of the log message
-     * @param message - The log message.
+     * @param msgId - Numeric identifier for grouping this diagnostic.
+     * @param msg - Explanation of the condition.
+     * @param properties - Optional details to include in the formatted message.
+     * @param isUserAct - Whether the application can take action to resolve the issue.
      */
     throwInternal(severity: LoggingSeverity, msgId: _InternalMessageId, msg: string, properties?: Object, isUserAct?: boolean): void;
 

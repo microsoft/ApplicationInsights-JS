@@ -9,6 +9,12 @@ import { setProtoTypeName } from "../../utils/HelperFuncs";
 import { _createTraceApi } from "./trace/traceApi";
 import { _createTracerProvider } from "./trace/tracerProvider";
 
+/**
+ * Creates the OpenTelemetry API facade for an SDK instance.
+ * @param otelApiCtx - SDK context providing configuration and tracing services.
+ * @returns The API bound to the supplied context.
+ * @since 3.4.0
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function createOTelApi(otelApiCtx: IOTelApiCtx): IOTelApi {
     let _traceApi: ILazyValue<ITraceApi>;

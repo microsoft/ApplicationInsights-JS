@@ -65,8 +65,11 @@ function _createChannelQueues(config: ITeeChannelConfig, core: IAppInsightsCore,
     return channelQueue;
 }
 
+/** Routes the same telemetry item through additional channel queues alongside the core's primary queue. */
 export class TeeChannel extends BaseTelemetryPlugin implements IChannelControlsHost {
+    /** Key used to look up the tee channel and its `extensionConfig` settings. */
     public readonly identifier: string = "TeeChannelController";
+    /** Runs before the other transmission channels to dispatch items to the secondary queues. */
     public readonly priority: number = 999;
 
     /**
@@ -74,6 +77,7 @@ export class TeeChannel extends BaseTelemetryPlugin implements IChannelControlsH
      */
     public isInitialized: () => boolean;
 
+    /** Creates a tee channel to register with the core before the primary sender. */
     constructor() {
         super();
 
@@ -148,15 +152,28 @@ export class TeeChannel extends BaseTelemetryPlugin implements IChannelControlsH
         }
     }
 
+    /**
+     * Builds the additional channel queues from the SDK and tee channel settings.
+     * @param config - SDK settings, including overrides for the tee channel.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Returns the configured secondary channel queues, grouped in processing order. */
     public getTeeChannels(): IChannelControls[][] {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Routes the item through the tee queues and continues the primary pipeline.
+     * @param telemetryItem - Item shared with the configured queues.
+     * @param itemCtx - Context used to continue processing.
+     */
     public processTelemetry(telemetryItem: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -202,19 +219,12 @@ export class TeeChannel extends BaseTelemetryPlugin implements IChannelControlsH
     }
 
     /**
-     * Flush any batched events immediately; Will not flush if the paused and channel should default to sending data asynchronously.
-     * If executing asynchronously and you DO NOT pass a callback function then a [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
-     * will be returned which will resolve once the flush is complete. The actual implementation of the `IPromise`
-     * will be a native Promise (if supported) or the default as supplied by [ts-async library](https://github.com/nevware21/ts-async)
-     * @param async - send data asynchronously when true
-     * @param callBack - if specified, notify caller when send is complete, the channel should return true to indicate to the caller that it will be called.
-     * If the caller doesn't return true the caller should assume that it may never be called.
-     * @param sendReason - specify the reason that you are calling "flush" defaults to ManualFlush (1) if not specified
-     * @returns - If a callback is provided `true` to indicate that callback will be called after the flush is complete otherwise the caller
-     * should assume that any provided callback will never be called, Nothing or if occurring asynchronously a
-     * [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) which will be resolved once the unload is complete,
-     * the [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) will only be returned when no callback is provided
-     * and isAsync is true.
+     * Requests a flush from the channels in each secondary queue.
+     * @param isAsync - Whether the queues may flush asynchronously.
+     * @param callBack - Called when flushing finishes.
+     * @param sendReason - Reason to include in channel send notifications.
+     * @param cbTimeout - Maximum time in milliseconds to wait for pending flush callbacks.
+     * @returns A promise when flushing asynchronously without a callback, otherwise no promise.
      */
     public flush(isAsync: boolean, callBack: (flushComplete?: boolean) => void, sendReason: SendRequestReason, cbTimeout?: number): void | IPromise<boolean> {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

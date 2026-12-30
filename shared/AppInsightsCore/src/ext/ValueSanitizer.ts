@@ -16,6 +16,7 @@ function _isSpecialName(name: string) {
     return (name == "__proto__" || name == "constructor" || name == "prototype");
 }
 
+/** Selects field-specific sanitizers and fallback providers when preparing 1DS event properties for serialization. */
 export class ValueSanitizer implements IValueSanitizer {
 
     public static getFieldType = getFieldValueType;
@@ -27,21 +28,25 @@ export class ValueSanitizer implements IValueSanitizer {
 
     /**
      * Add a value sanitizer as a fallback sanitizer if this sanitizer can't handle the path/name.
+     * @param sanitizer - Fallback to try for fields not handled by this sanitizer.
      */
     public addSanitizer: (sanitizer: IValueSanitizer) => void;
 
     /**
      * Adds a field sanitizer to the evaluation list
+     * @param fieldSanitizer - Provider that selects a sanitizer by field path and name.
      */
     public addFieldSanitizer: (fieldSanitizer: IFieldValueSanitizerProvider) => void;
 
     /**
      * Removes the value sanitizer as a fallback sanitizer if this sanitizer can't handle the path/name if present.
+     * @param theSanitizer - Previously registered fallback sanitizer to remove.
      */
     public rmSanitizer: (theSanitizer: IValueSanitizer) => void;
 
     /**
      * Removes the field sanitizer to the evaluation list if present
+     * @param theFieldSanitizer - Previously registered field provider to remove.
      */
     public rmFieldSanitizer: (theFieldSanitizer: IFieldValueSanitizerProvider) => void;
 
@@ -80,6 +85,10 @@ export class ValueSanitizer implements IValueSanitizer {
      */
     public isEmpty?: () => boolean;
 
+    /**
+     * Creates a sanitizer for OneCollector fields.
+     * @param fieldSanitizerProvider - Optional initial provider for field-specific sanitization rules.
+     */
     constructor(fieldSanitizerProvider?: IFieldValueSanitizerProvider) {
         let _self = this;
 

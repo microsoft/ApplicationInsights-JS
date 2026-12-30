@@ -6,9 +6,15 @@ import { _ensureBoolean, _ensureNumber, _escapeUnsupportedChars, _getSourceMap }
 export { ISnippetConfig, SdkLoaderConfig } from "./type";
 
 const originSnippet = "##replaceOriginSnippet##";
+/** Loader source template for instrumentation-key initialization. Prefer `webSnippetCs` for new integrations. */
 export const webSnippet = "##replaceIKeySnippet##";
+/** Loader source template for connection-string initialization. Use `getSdkLoaderScript` to populate settings programmatically. */
 export const webSnippetCs = "##replaceConnStringSnippet##";
 
+/**
+ * Reads the loader version embedded in the packaged snippet.
+ * @returns The snippet version string or an empty string if the version marker is absent.
+ */
 export function webSnippetVersion() {
     let parse = /sv:\"([^\"]+)\"/.exec(webSnippet);
     if (parse) {
@@ -18,6 +24,18 @@ export function webSnippetVersion() {
     return "";
 }
 
+/**
+ * Builds the JavaScript source for the browser SDK loader without executing it.
+ * @param config - Loader settings. Supply a connection string or an instrumentation key. A key takes precedence if both are set.
+ * @returns Script contents without surrounding HTML script tags.
+ * @since 1.1.0
+ * @example
+ * ```ts
+ * import { getSdkLoaderScript } from "@microsoft/applicationinsights-web-snippet";
+ *
+ * const source = getSdkLoaderScript({ connectionString: "YOUR_CONNECTION_STRING", sri: true });
+ * ```
+ */
 export function getSdkLoaderScript(config: SdkLoaderConfig): string {
     let snippetConfig: ISnippetConfig = {
         src: _escapeUnsupportedChars(config.src? config.src : "https://js.monitor.azure.com/scripts/b/ai.3.gbl.min.js"),

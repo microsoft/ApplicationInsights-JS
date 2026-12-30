@@ -37,11 +37,7 @@ export const enum eOTelSpanKind {
     CONSUMER = 4,
 }
 
-/**
- * Creates an enum style object for the OTelSpanKind enum, providing the enum
- * values as properties of the object as both string and number types.
- * This allows for easy access to the enum values in a more readable format.
- */
+/** Span roles that distinguish local operations from client, server and messaging work. */
 export const OTelSpanKind = (/* @__PURE__ */createEnumStyle<typeof eOTelSpanKind>({
     INTERNAL: eOTelSpanKind.INTERNAL,
     SERVER: eOTelSpanKind.SERVER,
@@ -50,4 +46,5 @@ export const OTelSpanKind = (/* @__PURE__ */createEnumStyle<typeof eOTelSpanKind
     CONSUMER: eOTelSpanKind.CONSUMER
 }));
   
+/** A numeric code from `eOTelSpanKind` or its equivalent number supplied by a JavaScript caller. */
 export type OTelSpanKind = number | eOTelSpanKind;

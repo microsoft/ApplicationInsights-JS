@@ -4,6 +4,7 @@
 import { IConfiguration } from "../ai/IConfiguration";
 import { IWatcherHandler } from "./IDynamicWatcher";
 
+/** Tracks the watchers that depend on one dynamically configured property. */
 export interface IDynamicPropertyHandler<T = IConfiguration> {
     /**
      * Identifies the name of the field that is handled by this handler

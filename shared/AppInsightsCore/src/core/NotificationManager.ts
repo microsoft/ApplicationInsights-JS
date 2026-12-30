@@ -74,8 +74,13 @@ function _runListeners(listeners: INotificationListener[], name: string, asyncNo
  * Class to manage sending notifications to all the listeners.
  */
 export class NotificationManager implements INotificationManager {
+    /** Listeners currently registered to receive SDK notifications. */
     public readonly listeners: INotificationListener[] = [];
 
+    /**
+     * Creates a notification manager with its own set of listeners.
+     * @param config - SDK settings controlling delivery of performance notifications.
+     */
     constructor(config?: IConfiguration) {
         let perfEvtsSendAll: boolean;
         let unloadHandler: IUnloadHook;
@@ -290,6 +295,7 @@ export class NotificationManager implements INotificationManager {
      * @param events - The array of events that have been discarded by the SDK.
      * @param reason - The reason for which the SDK discarded the events. The EventsDiscardedReason
      * constant should be used to check the different values.
+     * @param sendType - Transmission mode associated with the discarded events, when known.
      */
     eventsDiscarded(events: ITelemetryItem[], reason: number, sendType?: number): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

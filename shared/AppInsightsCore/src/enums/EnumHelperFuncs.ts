@@ -3,6 +3,7 @@
 
 import { EnumCls, createEnum, createTypeMap } from "@nevware21/ts-utils";
 
+/** Runtime mapping from enum names to values and from values back to names. */
 export declare type EnumValue<E = any> = EnumCls<E>;
 
 /**

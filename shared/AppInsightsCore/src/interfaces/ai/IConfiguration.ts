@@ -16,7 +16,7 @@ import { IPerfManager } from "./IPerfManager";
 import { ITelemetryPlugin } from "./ITelemetryPlugin";
 
 /**
- * Configuration provided to SDK core
+ * Root SDK settings for initialization, plugin and channel configuration, diagnostics and tracing.
  */
 export interface IConfiguration extends IOTelConfig {
     /**
@@ -114,6 +114,8 @@ export interface IConfiguration extends IOTelConfig {
      * [Optional] Callback function that will be called to create a the IPerfManager instance when required and `enablePerfMgr`
      * is enabled, this enables you to override the default creation of a PerfManager() without needing to `setPerfMgr()`
      * after initialization.
+     * @param core - SDK instance requesting performance measurements.
+     * @param notificationManager - Manager to receive completed performance events.
      */
     createPerfMgr?: (core: IAppInsightsCore, notificationManager: INotificationManager) => IPerfManager;
 
@@ -129,16 +131,14 @@ export interface IConfiguration extends IOTelConfig {
     idLength?: number;
 
     /**
-     * @description Custom cookie domain. This is helpful if you want to share Application Insights cookies across subdomains. It
-     * can be set here or as part of the cookieCfg.domain, the cookieCfg takes precedence if both are specified.
-     * @defaultValue ""
+     * Domain for sharing SDK cookies across subdomains. `cookieCfg.domain` takes precedence.
+     * @defaultValue The current host, without an explicit domain override.
      */
     cookieDomain?: string;
 
     /**
-     * @description Custom cookie path. This is helpful if you want to share Application Insights cookies behind an application
-     * gateway. It can be set here or as part of the cookieCfg.domain, the cookieCfg takes precedence if both are specified.
-     * @defaultValue ""
+     * Path under which SDK cookies are available. `cookieCfg.path` takes precedence.
+     * @defaultValue `"/"`
      */
     cookiePath?: string;
 

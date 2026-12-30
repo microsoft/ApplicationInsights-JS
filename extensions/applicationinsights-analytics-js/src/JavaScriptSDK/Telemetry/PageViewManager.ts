@@ -13,7 +13,19 @@ import { IPageViewPerformanceManager } from "./PageViewPerformanceManager";
  * Internal interface to pass appInsights object to subcomponents without coupling
  */
 export interface IAppInsightsInternal {
+    /**
+     * Submits a prepared page view without starting another page timer.
+     * @param pageViewItem - Page identity, URL and available timing information.
+     * @param properties - Additional dimensions for the view.
+     * @param systemProperties - Context extensions to attach to the item.
+     */
     sendPageViewInternal(pageViewItem: IPageViewTelemetryInternal, properties?: Object, systemProperties?: Object): void;
+    /**
+     * Submits the calculated performance breakdown for a page load.
+     * @param pageViewPerformance - Page and browser timing measurements.
+     * @param properties - Additional dimensions for this page load.
+     * @param systemProperties - Context extensions to attach to the item.
+     */
     sendPageViewPerformanceInternal(pageViewPerformance: IPageViewPerformanceTelemetryInternal, properties?: Object, systemProperties?: Object): void;
 }
 

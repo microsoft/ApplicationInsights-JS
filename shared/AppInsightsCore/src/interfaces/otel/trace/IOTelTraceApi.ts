@@ -33,6 +33,7 @@ export interface ITraceApi {
 
     /**
      * Returns true if this {@link IDistributedTraceContext} is valid.
+     * @param spanContext - Context whose trace and span identifiers should be checked.
      * @return true if this {@link IDistributedTraceContext} is valid.
      */
     isSpanContextValid(spanContext: IDistributedTraceContext | IDistributedTraceInit | IOTelSpanContext): boolean;

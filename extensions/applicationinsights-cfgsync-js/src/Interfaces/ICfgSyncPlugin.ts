@@ -1,9 +1,9 @@
 import { IConfig, IConfiguration } from "@microsoft/applicationinsights-core-js";
 
+/** Controls how an SDK instance shares or receives configuration at runtime. */
 export declare interface ICfgSyncPlugin {
     /**
-     * Get current configs of current instance.
-     * @param config - current configs
+     * Returns the current configuration held by this synchronization plugin.
      */
     getCfg(): IConfiguration & IConfig;
     /**

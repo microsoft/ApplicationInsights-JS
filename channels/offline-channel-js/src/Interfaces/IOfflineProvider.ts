@@ -26,11 +26,13 @@ export const enum eStorageProviders {
     IndexedDb = 3
 }
 
+/** Provider identifiers used to select the preferred offline storage implementation. */
 export const StorageProviders = (/* @__PURE__ */ createEnumStyle<typeof eStorageProviders>({
     LocalStorage: eStorageProviders.LocalStorage,
     SessionStorage: eStorageProviders.SessionStorage,
     IndexedDb: eStorageProviders.IndexedDb
 }));
+/** A numeric code from `eStorageProviders` or its equivalent number supplied by a JavaScript caller. */
 export type StorageProviders = number | eStorageProviders;
 
 /**
@@ -177,6 +179,7 @@ export interface IOfflineChannelConfiguration {
    
 }
 
+/** Transport and retry settings for replaying stored offline requests. */
 export interface IOfflineSenderConfig {
 
     /**
@@ -219,11 +222,17 @@ export interface IStorageJSON {
  * An internal interface which defines a common storage item
  */
 export interface IStorageTelemetryItem extends IPayloadData {
+    /** Storage key used to retrieve or remove this batch. */
     id?: string;
+    /** Instrumentation key associated with the stored telemetry. */
     iKey?: string;
+    /** Whether the request was marked for synchronous transmission. */
     sync?: boolean;
+    /** Number of critical events in this payload, used when choosing batches to discard. */
     criticalCnt?: number;
+    /** Indicates that the payload was stored as an array rather than plain text. */
     isArr?: boolean;
+    /** Number of send attempts made for this stored payload. */
     attempCnt?: number;
 }
 
@@ -260,9 +269,7 @@ export interface ILocalStorageProviderContext {
     notificationMgr?: INotificationManager;
 }
 
-/*
- * An internal interface to provide access to different local storage options
- */
+/** Storage adapter used by the offline channel to save, retrieve and remove batches. */
 export interface IOfflineProvider {
     /**
      * Initializes the provider using the config
@@ -314,6 +321,7 @@ export interface IOfflineProvider {
 
     /**
      * Removes all entries with stroage time longer than inStorageMaxTime from the storage provider
+     * @param disable - When `true`, skip this storage operation.
      */
     clean(disable?: boolean): boolean | IPromise<boolean>;
 

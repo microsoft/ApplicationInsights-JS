@@ -33,9 +33,7 @@ export const enum eAttributeChangeOp {
     DroppedAttributes = 4
 }
 
-/**
- * Runtime enum style object for attribute change operation types
- */
+/** Operation codes describing how a span attribute changed. */
 export const AttributeChangeOp = createEnumStyle({
     Clear: eAttributeChangeOp.Clear,
     Set: eAttributeChangeOp.Set,
@@ -43,4 +41,5 @@ export const AttributeChangeOp = createEnumStyle({
     Delete: eAttributeChangeOp.Delete
 });
 
+/** A numeric code from `eAttributeChangeOp` or its equivalent number supplied by a JavaScript caller. */
 export type AttributeChangeOp = number | eAttributeChangeOp;

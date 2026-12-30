@@ -333,10 +333,12 @@ function _getParentTraceCtx(mode: eTraceHeadersMode): IDistributedTraceContext |
 }
 
 /**
+ * Manages SDK configuration, plugin initialization and delivery of telemetry to the registered channels.
  * @group Classes
  * @group Entrypoint
  */
 export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> implements IAppInsightsCore<CfgType> {
+    /** Live SDK configuration used by this instance, including updates applied after initialization. */
     public config: CfgType;
     public logger: IDiagnosticLogger;
 
@@ -360,6 +362,7 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
      */
     public getWParam: () => number;
 
+    /** Creates an uninitialized core. Call `initialize` with a configuration and a transmission channel before use. */
     constructor() {
         // NOTE!: DON'T set default values here, instead set them in the _initDefaults() function as it is also called during teardown()
         let _configHandler: IDynamicConfigHandler<CfgType>;
@@ -1656,15 +1659,29 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
         });
     }
 
+    /**
+     * Configures the core and initializes its ordered plugin and channel chains. Do not call again while initialized or unloading.
+     * @param config - SDK settings, including the destination and any configured channels.
+     * @param extensions - Plugins to register in addition to those supplied in the configuration.
+     * @param logger - Optional replacement for the default diagnostic logger.
+     * @param notificationManager - Optional manager for delivery, discard and performance notifications.
+     * @throws If the instance is already initialized, is unloading or cannot initialize the configured pipeline.
+     */
     public initialize(config: CfgType, extensions: IPlugin[], logger?: IDiagnosticLogger, notificationManager?: INotificationManager): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Returns a frozen snapshot of the primary channel list. The channel instances themselves remain live. */
     public getChannels(): IChannelControls[] {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Passes a named telemetry item through the plugin pipeline, or queues it while initialization is pending.
+     * @param telemetryItem - Item to process. The SDK may populate missing context and destination fields in place.
+     * @throws If the item is null or its name is missing.
+     */
     public track(telemetryItem: ITelemetryItem) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -1718,11 +1735,20 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
         return null;
     }
 
+    /**
+     * Obtains the SDK statistics instance for the selected endpoint, replacing the previous one if the endpoint changed.
+     * @param internalSdkStatsState - Endpoint and state for the statistics instance.
+     * @returns The active instance or `null` when statistics are unavailable.
+     */
     public getSdkStats(internalSdkStatsState: IInternalSdkStatsState): IInternalSdkStats {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Replaces the SDK statistics manager and disables any statistics instance owned by the previous manager.
+     * @param statsMgr - New manager or `undefined` to remove the current manager.
+     */
     public setStatsMgr(statsMgr?: IStatsMgr): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -1731,6 +1757,7 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Returns the number of items waiting for initialization, excluding items already buffered by channels. */
     public eventCnt(): number {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return 0;
@@ -1741,6 +1768,7 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
      * Note: Since 3.0.1 and 2.8.13 this is no longer an interval timer but is a normal
      * timer that is only started when this function is called and then subsequently
      * only _if_ there are any logger.queue messages to be sent.
+     * @param eventName - Optional event name for the resulting diagnostic telemetry.
      */
     public pollInternalLogs(eventName?: string): ITimerHandler {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1786,6 +1814,11 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Finds the first loaded plugin with the requested identifier.
+     * @param pluginIdentifier - Plugin `identifier` to match.
+     * @returns The plugin and its management handle, or `null` if no matching plugin is registered.
+     */
     public getPlugin<T extends IPlugin = IPlugin>(pluginIdentifier: string): ILoadedPlugin<T> {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
@@ -1804,8 +1837,9 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
 
     /**
      * Update the configuration used and broadcast the changes to all loaded plugins
-     * @param newConfig - The new configuration is apply
+     * @param newConfig - Settings to apply to this instance.
      * @param mergeExisting - Should the new configuration merge with the existing or just replace it. Default is to true.
+     * @since 3.0.0
      */
     public updateCfg(newConfig: CfgType, mergeExisting?: boolean): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1828,12 +1862,10 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
     }
 
     /**
-     * Flush and send any batched / cached data immediately
-     * @param async - send data asynchronously when true (defaults to true)
-     * @param callBack - if specified, notify caller when send is complete, the channel should return true to indicate to the caller that it will be called.
-     * If the caller doesn't return true the caller should assume that it may never be called.
-     * @param sendReason - specify the reason that you are calling "flush" defaults to ManualFlush (1) if not specified
-     * @returns true if the callback will be return after the flush is complete otherwise the caller should assume that any provided callback will never be called
+     * Requests a flush from each registered channel. This does not unload the SDK.
+     * @param isAsync - Whether channels may send asynchronously.
+     * @param callBack - Called when the core finishes waiting for the channels, not a delivery receipt.
+     * @param sendReason - Reason for the flush to include in channel notifications.
      */
     public flush(isAsync?: boolean, callBack?: (flushComplete?: boolean) => void, sendReason?: SendRequestReason): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1859,6 +1891,7 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
 
     /**
      * Sets the current distributed trace context for this instance if available
+     * @param newTracectx - Replacement trace context for subsequent operations.
      */
     public setTraceCtx(newTracectx: IDistributedTraceContext): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1938,10 +1971,10 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
     }
 
     /**
-     * Watches and tracks changes for accesses to the current config, and if the accessed config changes the
-     * handler will be recalled.
-     * @param handler - The watcher handler to call when the config changes
-     * @returns A watcher handler instance that can be used to remove itself when being unloaded
+     * Runs the handler once initialized and again when a configuration property read by the handler changes.
+     * @param handler - Callback that reads the dynamic settings to observe.
+     * @returns A hook whose `rm()` method stops future notifications.
+     * @since 3.0.0
      */
     public onCfgChange(handler: WatcherFunction<CfgType>): IUnloadHook {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1972,6 +2005,10 @@ export class AppInsightsCore<CfgType extends IConfiguration = IConfiguration> im
     }
 
 
+    /**
+     * Drains the initialization queue once the core is initialized. An active core processes items in order.
+     * If initialization did not activate the core, queued items are discarded and a diagnostic is logged.
+     */
     protected releaseQueue() {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

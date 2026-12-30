@@ -9,6 +9,7 @@ import { IEnvelope } from "../../../interfaces/ai/telemetry/IEnvelope";
 import { toISOString } from "../../../utils/HelperFuncs";
 import { dataSanitizeString } from "./DataSanitizer";
 
+/** Application Insights ingestion wrapper for a typed payload, its destination and common context. */
 export class Envelope implements IEnvelope {
 
     /**
@@ -58,6 +59,9 @@ export class Envelope implements IEnvelope {
  
     /**
      * Constructs a new instance of telemetry data.
+     * @param logger - Diagnostic logger for serialization warnings.
+     * @param data - Typed telemetry payload.
+     * @param name - Envelope name template for the payload type.
      */
     constructor(logger: IDiagnosticLogger, data: IBase, name: string) {
         let _self = this;

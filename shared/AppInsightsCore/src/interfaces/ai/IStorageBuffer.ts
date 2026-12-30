@@ -12,11 +12,16 @@ import { IDiagnosticLogger } from "./IDiagnosticLogger";
 export interface IStorageBuffer {
     /**
      * Retrieves the stored value for a given key
+     * @param logger - Receives storage diagnostics.
+     * @param name - Storage key to retrieve.
      */
     getItem(logger: IDiagnosticLogger, name: string): string;
 
     /**
      * Sets the stored value for a given key
+     * @param logger - Receives storage diagnostics.
+     * @param name - Storage key to write.
+     * @param data - Serialized data to store.
      */
     setItem(logger: IDiagnosticLogger, name: string, data: string): boolean;
 }

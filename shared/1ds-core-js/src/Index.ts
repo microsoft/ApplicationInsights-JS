@@ -1,8 +1,23 @@
 /**
-* Index.ts
-* Re-export package — all implementation merged into @microsoft/applicationinsights-core-js.
-* This package exists for backward compatibility with consumers of @microsoft/1ds-core-js.
-*/
+ * Compatibility exports for 1DS applications. `AppInsightsCore` here is the extended core that adds
+ * latency, timing and SDK version metadata to OneCollector events.
+ *
+ * For new integrations, import `AppInsightsExtCore` from
+ * [Application Insights Core](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/).
+ *
+ * @example
+ * ```ts
+ * import { AppInsightsCore } from "@microsoft/1ds-core-js";
+ * import { PostChannel } from "@microsoft/1ds-post-js";
+ *
+ * const core = new AppInsightsCore();
+ * core.initialize({ instrumentationKey: "YOUR_TENANT_KEY", channels: [[new PostChannel()]] }, []);
+ * core.track({ name: "Catalog.Opened" });
+ * core.unload(false);
+ * ```
+ *
+ * @packageDocumentation
+ */
 
 // Re-export AppInsightsExtCore as AppInsightsCore so existing consumers are not broken
 export { AppInsightsExtCore as AppInsightsCore } from "@microsoft/applicationinsights-core-js";

@@ -3,6 +3,11 @@
 
 import { getDocument, isFunction } from "@nevware21/ts-utils";
 
+/**
+ * Creates a browser event without dispatching it.
+ * @param eventName - Event type to supply to the browser.
+ * @returns The event or `null` if the host provides no event creation API.
+ */
 export function createDomEvent(eventName: string): Event {
     let event: Event = null;
 

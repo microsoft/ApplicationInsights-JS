@@ -12,6 +12,7 @@ import { ITelemetryTrace } from "./context/ITelemetryTrace";
 import { IUserContext } from "./context/IUser";
 import { IWeb } from "./context/IWeb";
 
+/** Shared application, device, session, operation and user state applied to telemetry. */
 export interface ITelemetryContext {
     /**
      * The object describing a component tracked by this object.

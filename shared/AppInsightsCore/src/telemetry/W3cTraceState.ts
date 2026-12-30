@@ -433,10 +433,9 @@ export function snapshotW3cTraceState(traceState: IW3cTraceState): IW3cTraceStat
 }
 
 /**
- * Helper function to fetch the passed traceparent from the page, looking for it as a meta-tag or a Server-Timing header.
+ * Reads `tracestate` from page metadata, falling back to Server-Timing entries.
  * @since 3.4.0
- * @param selectIdx - If the found value is comma separated which is the preferred entry to select, defaults to the first
- * @returns
+ * @returns Parsed trace state or `null` if none is available.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function findW3cTraceState(): IW3cTraceState {

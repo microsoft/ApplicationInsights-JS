@@ -137,14 +137,17 @@ function _dropMaxTimeEvents(
 
 
 /**
- * Class that implements storing of events using the WebStorage Api ((window||globalThis||self).localstorage, (window||globalThis||self).sessionStorage).
+ * Persists offline batches using browser local storage or session storage, depending on the selected storage type.
  */
 export class WebStorageProvider implements IOfflineProvider {
+    /** Identifies the storage provider instance used to persist offline payloads. */
     public id: string;
 
     /**
      * Creates a WebStorageProvider using the provider storageType
      * @param storageType - The type of Storage provider, normal values are "localStorage" or "sessionStorage"
+     * @param id - Optional identifier for this provider instance.
+     * @param unloadHookContainer - Container for subscriptions to remove on unload.
      */
     constructor(storageType: string, id?: string, unloadHookContainer?: IUnloadHookContainer) {
         dynamicProto(WebStorageProvider, this, (_this) => {
@@ -538,6 +541,7 @@ export class WebStorageProvider implements IOfflineProvider {
 
     /**
      * Get all of the currently cached events from the storage mechanism
+     * @param cnt - Maximum number of stored items to retrieve when specified.
      */
     public getAllEvents(cnt?: number): IStorageTelemetryItem[] | IPromise< IStorageTelemetryItem[]> | null {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging

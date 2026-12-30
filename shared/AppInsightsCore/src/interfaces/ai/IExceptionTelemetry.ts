@@ -4,11 +4,7 @@
 import { IPartC } from "./IPartC";
 import { SeverityLevel } from "./contracts/SeverityLevel";
 
-/**
- * @export
- * @interface IExceptionTelemetry
- * @description Exception interface used as primary parameter to trackException
- */
+/** Error and optional severity reported by `trackException`. */
 export interface IExceptionTelemetry extends IPartC {
     /**
      * Unique guid identifying this error
@@ -16,81 +12,61 @@ export interface IExceptionTelemetry extends IPartC {
     id?: string;
 
     /**
-     * @deprecated Please use the `exception` field instead. The behavior and usage of `exception` remains the same as this field.
-     * Unique guid identifying this error.
+     * Legacy error object supplied by callers of `trackException`.
+     * @deprecated Use `exception` instead.
      */
     error?: Error;
 
-    /**
-     * @description Error Object(s)
-     */
+    /** Caught error or browser error details to report. Prefer this field over the legacy `error` property. */
     exception?: Error | IAutoExceptionTelemetry;
 
-    /**
-     * @description Specified severity of exception for use with
-     * telemetry filtering in dashboard
-     */
+    /** Severity used to filter and group exceptions in Application Insights. */
     severityLevel?: SeverityLevel | number;
 }
 
-/**
- * @description window.onerror function parameters
- * @export
- * @interface IAutoExceptionTelemetry
- */
+/** Browser error information collected by the global `window.onerror` handler. */
 export interface IAutoExceptionTelemetry {
-    /**
-     * @description error message. Available as event in HTML onerror="" handler
-     */
+    /** Error message supplied to the browser error handler. */
     message: string;
 
-    /**
-     * @description URL of the script where the error was raised
-     */
+    /** URL of the script in which the failure occurred. */
     url: string;
 
-    /**
-     * @description Line number where error was raised
-     */
+    /** Source line where the browser reported the error. */
     lineNumber: number;
 
-    /**
-     * @description Column number for the line where the error occurred
-     */
+    /** Column in the source line where the error occurred. */
     columnNumber: number;
 
-    /**
-     * @description Error Object (object)
-     */
+    /** Original error value supplied by the browser, when available. */
     error: any;
     
-    /**
-     * @description The event at the time of the exception (object)
-     */
+    /** Browser event or event text associated with the failure. */
     evt?: Event|string;
 
-    /**
-     * @description The provided stack for the error
-     */
+    /** Original stack text and the lines extracted from it. */
     stackDetails?: IStackDetails;
 
-    /**
-     * @description The calculated type of the error
-     */
+    /** Error type inferred from the captured exception. */
     typeName?: string;
 
-    /**
-     * @description The descriptive source of the error
-     */
+    /** Description of the handler or source that captured the error. */
     errorSrc?: string;
 }
 
+/** Serializable exception payload, including related exceptions and grouping information. */
 export interface IExceptionInternal extends IPartC {
+    /** Exception payload schema version, independent of the SDK version. */
     ver: string;
+    /** Identifier associated with this exception occurrence. */
     id: string;
+    /** Exception records and stack frames for the failure and its nested causes. */
     exceptions: IExceptionDetailsInternal[];
+    /** Severity assigned to the exception in the serialized payload. */
     severityLevel?: SeverityLevel | number;
+    /** Grouping key used to associate occurrences of the same underlying problem. */
     problemGroup: string;
+    /** Whether the application explicitly reported this exception rather than automatic instrumentation. */
     isManual: boolean;
 }
 

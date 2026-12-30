@@ -3,6 +3,7 @@
 
 import { IAppInsightsCore, IW3cTraceState } from "@microsoft/applicationinsights-core-js";
 
+/** Request and trace details exposed to a listener before the request is sent. */
 export interface IDependencyListenerDetails {
     /**
      * The current core instance
@@ -69,12 +70,16 @@ export interface IDependencyListenerDetails {
 
 /**
  * The function that will get called when the ajax request is about to occur.
+ * @param dependencyDetails - Request and trace details that may be modified before the request is sent.
  */
 export declare type DependencyListenerFunction = (dependencyDetails: IDependencyListenerDetails) => boolean | void;
 
+/** Registration handle for a dependency callback. */
 export interface IDependencyHandler {
+    /** Unregisters this callback so it no longer runs for subsequent dependency requests. */
     remove(): void;
 }
+/** Handle for removing a listener registered before an outgoing request. */
 export interface IDependencyListenerHandler extends IDependencyHandler {
 }
 

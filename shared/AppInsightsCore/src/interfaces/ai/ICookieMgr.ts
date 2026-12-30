@@ -4,10 +4,12 @@
 import { IPromise } from "@nevware21/ts-async";
 import { ITelemetryUpdateState } from "./ITelemetryUpdateState";
 
+/** Controls whether this SDK instance may read, write and remove cookies. */
 export interface ICookieMgr {
 
     /**
      * Enable or Disable the usage of cookies
+     * @param value - Set to `false` to suspend cookie access through this manager.
      */
     setEnabled(value: boolean): void;
 

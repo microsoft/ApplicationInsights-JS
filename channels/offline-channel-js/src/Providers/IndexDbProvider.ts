@@ -236,13 +236,16 @@ function _dropEventsUpToPersistence(dbCtx: IIndexedDbOpenDbContext<IProviderDbCo
 }
 
 /**
- * Class that implements storing of events using the WebStorage Api ((window||globalThis||self).localstorage, (window||globalThis||self).sessionStorage).
+ * Asynchronously stores offline telemetry batches in IndexedDB for later transmission.
  */
 export class IndexedDbProvider implements IOfflineProvider {
+    /** Identifies the storage provider instance used to persist offline payloads. */
     public id: string;
 
     /**
      * Creates a WebStorageProvider using the provider storageType
+     * @param id - Optional identifier for this provider instance.
+     * @param unloadHookContainer - Container for subscriptions to remove on unload.
      */
     constructor(id?: string, unloadHookContainer?: IUnloadHookContainer) {
         dynamicProto(IndexedDbProvider, this, (_this) => {
@@ -637,6 +640,7 @@ export class IndexedDbProvider implements IOfflineProvider {
 
     /**
      * Get all of the currently cached events from the storage mechanism
+     * @param cnt - Maximum number of stored items to retrieve when specified.
      */
     public getAllEvents(cnt?: number): IStorageTelemetryItem[] | IPromise< IStorageTelemetryItem[]> | null {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
@@ -667,6 +671,7 @@ export class IndexedDbProvider implements IOfflineProvider {
 
     /**
      * Removes all entries from the storage provider, if there are any.
+     * @param disable - When `true`, skip this storage operation.
      */
     public clear(disable?: boolean): IStorageTelemetryItem[] | IPromise<IStorageTelemetryItem[]> | null {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
@@ -675,6 +680,7 @@ export class IndexedDbProvider implements IOfflineProvider {
 
     /**
      * Removes all entries with stroage time longer than inStorageMaxTime from the storage provider
+     * @param disable - When `true`, skip this storage operation.
      */
     public clean(disable?: boolean): boolean | IPromise<boolean> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging

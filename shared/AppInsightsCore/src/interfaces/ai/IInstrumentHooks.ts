@@ -6,6 +6,8 @@ import { IUnloadHook } from "./IUnloadHook";
 /**
  * A callback function that will be called for the wrapped instrumentation function
  * before the original function is executed.
+ * @param funcArgs - Invocation details shared between callbacks for this call.
+ * @param orgArgs - Original arguments passed to the instrumented function.
  */
 export type InstrumentorHooksCallback = (funcArgs:IInstrumentCallDetails, ...orgArgs: any[]) => void;
 
@@ -56,15 +58,23 @@ export interface IInstrumentHook extends IUnloadHook {
     rm: () => void;
 }
 
+/** Registration state shared by the hooks installed on one function. */
 export interface IInstrumentHooks {
+    /** Counter used to allocate unique hook identifiers on the wrapped function. */
     i: number;               // Used to create unique ids
+    /** Name of the function replaced by the wrapper. */
     n: string;               // Function name
+    /** Original function invoked by the instrumentation wrapper. */
     f: any;                  // Original Function
+    /** Hooks currently registered on this function. */
     h: IInstrumentHook[];    // The hook
 }
 
+/** Invocation state shared by the request, response and error callbacks for an instrumented call. */
 export interface IInstrumentCallDetails {
+    /** Name of the instrumented function being invoked. */
     name: string;
+    /** Receiver used as `this` when calling the original function. */
     inst: any;
 
     /**

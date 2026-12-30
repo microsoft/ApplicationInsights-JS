@@ -9,6 +9,7 @@ import { EventPersistence, ITelemetryItem } from "@microsoft/applicationinsights
 export interface IInMemoryBatch {
     /**
      * Enqueue the payload
+     * @param evt - Telemetry item to append if capacity remains.
      */
     addEvent: (evt: IPostTransmissionTelemetryItem | ITelemetryItem) => boolean;
     /**
@@ -39,6 +40,7 @@ export interface IInMemoryBatch {
 
 }
 
+/** Telemetry item with persistence metadata used to prioritize offline storage. */
 export interface IPostTransmissionTelemetryItem extends ITelemetryItem {
      /**
      * [Optional] An EventPersistence value, that specifies the persistence for the event. The EventPersistence constant

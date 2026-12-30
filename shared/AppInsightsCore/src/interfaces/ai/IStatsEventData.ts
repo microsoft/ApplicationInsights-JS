@@ -6,6 +6,8 @@
  * It contains the start time of the event and the duration of the event.
  */
 export interface IStatsEventData {
+    /** Timestamp marking the beginning of the statistics collection interval. */
     startTime: number;
+    /** Elapsed time covered by the statistics event, when available. */
     duration?: number;
 }

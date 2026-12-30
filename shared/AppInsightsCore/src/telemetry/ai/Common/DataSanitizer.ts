@@ -8,6 +8,7 @@ import { IConfiguration } from "../../../interfaces/ai/IConfiguration";
 import { IDiagnosticLogger } from "../../../interfaces/ai/IDiagnosticLogger";
 import { fieldRedaction, getJSON, hasJSON } from "../../../utils/EnvUtils";
 
+/** Character limits applied to telemetry fields before serialization. */
 export const enum DataSanitizerValues {
     /**
      * Max length allowed for custom names.
@@ -64,6 +65,13 @@ function _dsTruncate(value: string, maxLength: number): string {
     return result;
 }
 
+/**
+ * Sanitizes a field name and appends a numeric suffix if the resulting name is already in use.
+ * @param logger - Receives a warning on truncation.
+ * @param key - Original field name.
+ * @param map - Destination object whose own keys must be avoided.
+ * @returns An available key within the name length limit. The map is not modified.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeKeyAndAddUniqueness(logger: IDiagnosticLogger, key: any, map: any) {
     const field = dataSanitizeKey(logger, key);
@@ -77,6 +85,12 @@ export function dataSanitizeKeyAndAddUniqueness(logger: IDiagnosticLogger, key: 
     return uniqueField;
 }
 
+/**
+ * Normalizes a telemetry property or measurement name and limits it to 150 characters.
+ * @param logger - Receives a warning on truncation.
+ * @param name - Original field name.
+ * @returns The sanitized name, which may collide with another truncated name.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeKey(logger: IDiagnosticLogger, name: any) {
     let nameTrunc: String;
@@ -98,6 +112,13 @@ export function dataSanitizeKey(logger: IDiagnosticLogger, name: any) {
     return nameTrunc || name;
 }
 
+/**
+ * Converts a nonempty value to trimmed text and applies the specified length limit.
+ * @param logger - Receives a warning on truncation.
+ * @param value - Telemetry value to normalize.
+ * @param maxLength - Maximum length, defaulting to 1,024 characters.
+ * @returns The normalized text, or the original value for falsy input.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeString(logger: IDiagnosticLogger, value: any, maxLength: number = DataSanitizerValues.MAX_STRING_LENGTH) {
     let valueTrunc : String;
@@ -117,6 +138,13 @@ export function dataSanitizeString(logger: IDiagnosticLogger, value: any, maxLen
     return valueTrunc !== undefined ? valueTrunc : value;
 }
 
+/**
+ * Applies configured URL redaction before limiting the value to 2,048 characters.
+ * @param logger - Receives a warning on truncation.
+ * @param url - URL to prepare for telemetry.
+ * @param config - SDK settings controlling which URL components to redact.
+ * @returns The URL after redaction and length checks.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeUrl(logger: IDiagnosticLogger, url: any, config?: IConfiguration) {
     if (isString(url)) {
@@ -125,6 +153,12 @@ export function dataSanitizeUrl(logger: IDiagnosticLogger, url: any, config?: IC
     return dataSanitizeInput(logger, url, DataSanitizerValues.MAX_URL_LENGTH, _eInternalMessageId.UrlTooLong);
 }
 
+/**
+ * Limits a diagnostic message to 32,768 characters.
+ * @param logger - Receives a warning on truncation.
+ * @param message - Message to include in telemetry.
+ * @returns The original or shortened message.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeMessage(logger: IDiagnosticLogger, message: any) {
     let messageTrunc : String;
@@ -142,6 +176,12 @@ export function dataSanitizeMessage(logger: IDiagnosticLogger, message: any) {
     return messageTrunc || message;
 }
 
+/**
+ * Checks the string representation of an exception against the telemetry length limit.
+ * @param logger - Receives a warning on truncation.
+ * @param exception - Exception value to check.
+ * @returns The original value or its text truncated to 32,768 characters.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeException(logger: IDiagnosticLogger, exception: any) {
     let exceptionTrunc : String;
@@ -159,6 +199,12 @@ export function dataSanitizeException(logger: IDiagnosticLogger, exception: any)
     return exceptionTrunc || exception;
 }
 
+/**
+ * Sanitizes custom property names and values, serializing object values as JSON where possible.
+ * @param logger - Receives serialization and truncation diagnostics.
+ * @param properties - Custom properties to prepare for ingestion.
+ * @returns Properties with unique keys and values limited to 8,192 characters.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeProperties(logger: IDiagnosticLogger, properties: any) {
     if (properties) {
@@ -182,6 +228,12 @@ export function dataSanitizeProperties(logger: IDiagnosticLogger, properties: an
     return properties;
 }
 
+/**
+ * Normalizes measurement names without changing their numeric values.
+ * @param logger - Receives diagnostics for invalid or truncated names.
+ * @param measurements - Measurements indexed by their original names.
+ * @returns Measurements with unique, length-limited keys.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeMeasurements(logger: IDiagnosticLogger, measurements: any) {
     if (measurements) {
@@ -197,11 +249,25 @@ export function dataSanitizeMeasurements(logger: IDiagnosticLogger, measurements
     return measurements;
 }
 
+/**
+ * Limits a telemetry identifier to 128 characters.
+ * @param logger - Receives a warning on truncation.
+ * @param id - Identifier to include in telemetry.
+ * @returns The identifier after applying the length limit.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeId(logger: IDiagnosticLogger, id: string): string {
     return id ? dataSanitizeInput(logger, id, DataSanitizerValues.MAX_ID_LENGTH, _eInternalMessageId.IdTooLong).toString() : id;
 }
 
+/**
+ * Applies a field-specific length limit to telemetry input.
+ * @param logger - Receives diagnostics on truncation.
+ * @param input - Value to check.
+ * @param maxLength - Maximum permitted length.
+ * @param _msgId - Diagnostic identifier to use when the limit is exceeded.
+ * @returns The bounded input value.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dataSanitizeInput(logger: IDiagnosticLogger, input: any, maxLength: number, _msgId: _eInternalMessageId) {
     let inputTrunc : String;
@@ -221,6 +287,11 @@ export function dataSanitizeInput(logger: IDiagnosticLogger, input: any, maxLeng
     return inputTrunc !== undefined ? inputTrunc : input;
 }
 
+/**
+ * Formats a numeric suffix for disambiguating truncated property names.
+ * @param num - Nonnegative suffix number.
+ * @returns The last three characters after padding the number with leading zeroes.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function dsPadNumber(num: number) {
     const s = "00" + num;

@@ -40,7 +40,8 @@ export interface IOTelConfig {
      * OpenTelemetry components, enabling better control over how errors are managed
      * within the OpenTelemetry system.
      *
-     * @see {@link IOTelErrorHandlers}
+     * @see
+     * [Hooks](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/interfaces/IOTelErrorHandlers.html)
      *
      * @example
      * ```typescript
