@@ -14,9 +14,9 @@ const _FIELD_KEY_VALUE_SEPARATOR = "=";
  * @param connectionString - Application Insights connection string to parse.
  * @returns Parsed fields with a resolved ingestion endpoint, or an empty object when no valid pairs are present.
  * @example
- * ```ts
- * import { parseConnectionString } from "@microsoft/applicationinsights-core-js";
+ * Import `parseConnectionString` from `@microsoft/applicationinsights-core-js`.
  *
+ * ```ts
  * const settings = parseConnectionString("EndpointSuffix=example.org;Location=west");
  * // settings.ingestionendpoint is "https://west.dc.example.org"
  * ```

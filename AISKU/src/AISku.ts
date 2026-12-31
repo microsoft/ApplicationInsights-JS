@@ -219,9 +219,9 @@ export class AppInsightsSku implements IApplicationInsights<IConfiguration & ICo
      * Creates the browser SDK without starting automatic collection. Call {@link ApplicationInsights.loadAppInsights} to initialize it.
      * @param snippet - Configuration and any calls queued by the loader.
      * @example
-     * ```ts
-     * import { ApplicationInsights } from "@microsoft/applicationinsights-web";
+     * Import `ApplicationInsights` from `@microsoft/applicationinsights-web`.
      *
+     * ```ts
      * const sdk = new ApplicationInsights({ config: { connectionString: "YOUR_CONNECTION_STRING" } });
      * sdk.loadAppInsights();
      * sdk.trackPageView({ name: "Catalog" });

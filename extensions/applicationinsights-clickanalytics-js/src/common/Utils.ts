@@ -263,9 +263,9 @@ export function BehaviorMapValidator (map: any) {
  * @param behaviorArray - Accepted behavior strings.
  * @returns A function that returns the matching string or an empty string for an unknown behavior.
  * @example
- * ```ts
- * import { BehaviorValueValidator } from "@microsoft/applicationinsights-clickanalytics-js";
+ * Import `BehaviorValueValidator` from `@microsoft/applicationinsights-clickanalytics-js`.
  *
+ * ```ts
  * const validate = BehaviorValueValidator(["Open", "Save"]);
  * validate("Save"); // "Save"
  * validate("Delete"); // ""
