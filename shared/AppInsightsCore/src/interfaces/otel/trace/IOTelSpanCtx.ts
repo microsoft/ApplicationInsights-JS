@@ -53,8 +53,8 @@ export interface IOTelSpanCtx {
     isRecording?: boolean;
 
     /**
-     * Called after the span has ended and its timing fields have been finalized.
-     * @param span - Completed span, including its end time and duration.
+     * Called after `end()` finalizes the end time and duration but before it marks the span as ended.
+     * @param span - During the callback, `span.ended` is `false` and `span.isRecording()` remains `true` for recording spans.
      */
     onEnd?: (span: IReadableSpan) => void;
 

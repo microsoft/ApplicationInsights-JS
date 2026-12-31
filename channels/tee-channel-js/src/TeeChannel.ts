@@ -223,7 +223,8 @@ export class TeeChannel extends BaseTelemetryPlugin implements IChannelControlsH
      * @param isAsync - Whether the queues may flush asynchronously.
      * @param callBack - Called when flushing finishes.
      * @param sendReason - Reason to include in channel send notifications.
-     * @param cbTimeout - Maximum time in milliseconds to wait for pending flush callbacks.
+     * @param cbTimeout - Fallback timeout in milliseconds for an asynchronous flush when a channel returns
+     * a falsy value without calling back. Channels that return `true` can keep the flush pending beyond this timeout.
      * @returns A promise when flushing asynchronously without a callback, otherwise no promise.
      */
     public flush(isAsync: boolean, callBack: (flushComplete?: boolean) => void, sendReason: SendRequestReason, cbTimeout?: number): void | IPromise<boolean> {

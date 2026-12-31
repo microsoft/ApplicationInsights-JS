@@ -320,8 +320,9 @@ export interface IOfflineProvider {
     clear(): IStorageTelemetryItem[] | IPromise<IStorageTelemetryItem[]> | null;
 
     /**
-     * Removes all entries with stroage time longer than inStorageMaxTime from the storage provider
-     * @param disable - When `true`, skip this storage operation.
+     * Removes batches stored longer than `inStorageMaxTime`.
+     * @param disable - When `true`, `IndexedDbProvider` skips cleanup. `WebStorageProvider` ignores this flag
+     * and still removes expired batches from local or session storage.
      */
     clean(disable?: boolean): boolean | IPromise<boolean>;
 

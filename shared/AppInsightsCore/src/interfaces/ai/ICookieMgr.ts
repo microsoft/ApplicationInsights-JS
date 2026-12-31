@@ -4,43 +4,46 @@
 import { IPromise } from "@nevware21/ts-async";
 import { ITelemetryUpdateState } from "./ITelemetryUpdateState";
 
-/** Controls whether this SDK instance may read, write and remove cookies. */
+/** Manages cookies for this SDK instance. */
 export interface ICookieMgr {
 
     /**
-     * Enable or Disable the usage of cookies
-     * @param value - Set to `false` to suspend cookie access through this manager.
+     * Controls whether the manager reads and writes browser cookies. When disabled, the manager defers `set()`
+     * and `del()` by default until cookies are enabled again. `get()` can return a deferred value.
+     * `purge()` still deletes browser cookies when supported.
+     * @param value - Set to `false` to disable browser cookie access except for `purge()`.
      */
     setEnabled(value: boolean): void;
 
     /**
-     * Can the system use cookies, if this returns false then all cookie setting and access functions will return nothing
+     * @returns Whether browser cookies are enabled and supported. A `false` result does not prevent deferral or `purge()`.
      */
     isEnabled(): boolean;
 
     /**
-     * Set the named cookie with the value and optional domain and optional
+     * Sets the named cookie.
      * @param name - The name of the cookie
      * @param value - The value of the cookie (Must already be encoded)
      * @param maxAgeSec - [optional] The maximum number of SECONDS that this cookie should survive
      * @param domain - [optional] The domain to set for the cookie
      * @param path - [optional] Path to set for the cookie, if not supplied will default to "/"
-     * @returns - True if the cookie was set otherwise false (Because cookie usage is not enabled or available)
+     * @returns `true` if the write was applied or deferred, otherwise `false`.
      */
     set(name: string, value: string, maxAgeSec?: number, domain?: string, path?: string): boolean;
 
     /**
      * Get the value of the named cookie
      * @param name - The name of the cookie
+     * @returns The cookie value, or the pending value while disabled. Returns an empty string if no value is available.
      */
     get(name: string): string;
 
     /**
-     * Delete/Remove the named cookie if cookie support is available and enabled.
+     * Deletes the named cookie. When cookies are disabled, deletion is deferred by default.
      * Note: Not using "delete" as the name because it's a reserved word which would cause issues on older browsers
      * @param name - The name of the cookie
      * @param path - [optional] Path to set for the cookie, if not supplied will default to "/"
-     * @returns - True if the cookie was marked for deletion otherwise false (Because cookie usage is not enabled or available)
+     * @returns `true` if the cookie was marked for deletion or the deletion was deferred, otherwise `false`.
      */
     del(name: string, path?: string): boolean;
 
@@ -129,10 +132,9 @@ export interface ICookieMgrConfig {
     delCookie?: (name: string, cookieValue: string) => void;
 
     /**
-     * Defaults to false, when true this will disable the deferral behavior that occurs when cookies are disabled,
-     * reverting to the previous behavior where cookie operations would simply return false when cookies are disabled.
-     * This is provided to maintain backward compatibility if applications depend on the previous behavior.
-     * When false (default), cookie operations are deferred until cookies are enabled, supporting consent scenarios.
+     * By default (`false`), the manager defers writes and deletions while cookies are disabled.
+     * Set to `true` to discard pending operations and prevent deferral. With deferral off and cookies disabled,
+     * `set()` and `del()` return `false` and `get()` returns an empty string. This setting does not affect `purge()`.
      * @since v3.3.10
      */
     disableCookieDefer?: boolean;
