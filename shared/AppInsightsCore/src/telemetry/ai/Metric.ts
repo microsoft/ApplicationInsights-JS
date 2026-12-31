@@ -11,13 +11,16 @@ import { dataSanitizeMeasurements, dataSanitizeProperties, dataSanitizeString } 
 import { MetricDataType } from "./DataTypes";
 import { MetricEnvelopeType } from "./EnvelopeTypes";
 
+/** Ingestion payload for a single metric observation or a set of aggregated measurements. */
 export class Metric implements IMetricData, ISerializable {
     /**
+     * Envelope name template for a metric. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant MetricEnvelopeType instead.
      */
     public static envelopeType = MetricEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for a metric.
      * @deprecated Use the constant MetricDataType instead.
      */
     public static dataType = MetricDataType;
@@ -50,6 +53,15 @@ export class Metric implements IMetricData, ISerializable {
  
     /**
      * Constructs a new instance of the MetricTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param name - Name used to group observations.
+     * @param value - Single measurement or average of the samples.
+     * @param count - Number of observations represented by the average.
+     * @param min - Lowest observed value.
+     * @param max - Highest observed value.
+     * @param stdDev - Standard deviation of the samples.
+     * @param properties - Additional dimensions for the metric.
+     * @param measurements - Related numeric measurements.
      */
     constructor(logger: IDiagnosticLogger, name: string, value: number, count?: number, min?: number, max?: number, stdDev?: number, properties?: any, measurements?: { [key: string]: number }) {
         let _self = this;

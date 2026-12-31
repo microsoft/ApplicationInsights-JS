@@ -23,10 +23,13 @@ function isOverrideFn(httpXHROverride: any) {
 
 export type SenderFunction = (payload: string[], isAsync: boolean) => void | IPromise<boolean>;
 
+/** Transport adapter that resends payloads previously saved by the offline channel. */
 export class Sender {
 
+    /** Application identifier associated with the offline sender, if available. */
     public _appId: string; //TODO: set id
 
+    /** Creates a transport adapter. Call `initialize` before sending stored requests. */
     constructor() {
 
         let _consecutiveErrors: number;         // How many times in a row a retryable error condition has occurred.
@@ -287,6 +290,15 @@ export class Sender {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Configures the transport used to replay persisted telemetry.
+     * @param config - SDK configuration containing offline sender options.
+     * @param core - SDK instance that owns the channel.
+     * @param cxt - Pipeline context used to resolve channel settings.
+     * @param diagLog - Destination for transport diagnostics.
+     * @param channelId - Channel whose transmission settings should be used.
+     * @param unloadHookContainer - Collects subscriptions for removal on unload.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, cxt: IProcessTelemetryContext, diagLog: IDiagnosticLogger,  channelId?: string, unloadHookContainer?: IUnloadHookContainer): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -299,6 +311,7 @@ export class Sender {
      * as supplied by [ts-async library](https://github.com/nevware21/ts-async)
      * @param async - Indicates if the events should be sent asynchronously
      * @param forcedSender - Indicates the forcedSender, undefined if not passed
+     * @param sendReason - Reason for initiating transmission, used in send notifications.
      * @returns - Nothing or optionally, if occurring asynchronously a [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
      * which will be resolved (or reject) once the send is complete, the [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
      * should only be returned when async is true.
@@ -318,12 +331,18 @@ export class Sender {
 
     /**
      * Get current xhr instance
+     * @param sync - Select a transport suitable for synchronous sending when `true`.
      */
     public getXhrInst(sync?: boolean) {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;
     }
 
+    /**
+     * Releases transport state and configuration subscriptions when the channel unloads.
+     * @param unloadCtx - Context for the current unload operation.
+     * @param unloadState - Reason and execution mode for unloading.
+     */
     public _doTeardown (unloadCtx?: IProcessTelemetryUnloadContext, unloadState?: ITelemetryUnloadState) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

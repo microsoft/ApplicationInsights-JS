@@ -100,10 +100,7 @@ export const enum eValueKind {
     CustomerContent_GenericContent = 32
 }
 
-/**
- * The ValueKind contains a set of values that specify value kind of the property.
- * Either PII (Personal Identifiable Information) or customer content.
- */
+/** OneCollector classification codes for ordinary properties, personal data and customer content. */
 export const ValueKind = (/* @__PURE__ */ createEnumStyle<typeof eValueKind>({
     NotSet: eValueKind.NotSet,
     Pii_DistinguishedName: eValueKind.Pii_DistinguishedName,
@@ -123,6 +120,7 @@ export const ValueKind = (/* @__PURE__ */ createEnumStyle<typeof eValueKind>({
     Pii_DropValue: eValueKind.Pii_DropValue,
     CustomerContent_GenericContent: eValueKind.CustomerContent_GenericContent
 }));
+/** A numeric code from `eValueKind` or its equivalent number supplied by a JavaScript caller. */
 export type ValueKind = number | eValueKind
 
 /**
@@ -149,9 +147,7 @@ export const enum EventLatencyValue {
     Immediate = 4
 }
 
-/**
- * The EventLatency contains a set of values that specify the latency with which an event is sent.
- */
+/** 1DS transmission priorities used to select the queue and scheduling interval for an event. */
 export const EventLatency = (/* @__PURE__ */ createEnumStyle<typeof EventLatencyValue>({
     /**
      * Normal latency.
@@ -172,6 +168,7 @@ export const EventLatency = (/* @__PURE__ */ createEnumStyle<typeof EventLatency
      */
     Immediate: EventLatencyValue.Immediate
 }));
+/** A numeric code from `EventLatencyValue` or its equivalent number supplied by a JavaScript caller. */
 export type EventLatency = number | EventLatencyValue
 
 /**
@@ -190,9 +187,7 @@ export const enum eEventPropertyType {
     DateTime = 9
 }
 
-/**
- * Enum for property types.
- */
+/** OneCollector property types used to interpret serialized values. */
 export const EventPropertyType = (/* @__PURE__ */ createEnumStyle<typeof eEventPropertyType>({
     Unspecified: eEventPropertyType.Unspecified,
     String: eEventPropertyType.String,
@@ -205,6 +200,7 @@ export const EventPropertyType = (/* @__PURE__ */ createEnumStyle<typeof eEventP
     Guid: eEventPropertyType.Guid,
     DateTime: eEventPropertyType.DateTime
 }));
+/** A numeric code from `eEventPropertyType` or its equivalent number supplied by a JavaScript caller. */
 export type EventPropertyType = number | eEventPropertyType
 
 /**
@@ -260,14 +256,17 @@ export const enum eTraceLevel {
     INFORMATION = 3
 }
 
+/** 1DS diagnostic trace levels used to classify logging detail. */
 export const TraceLevel = (/* @__PURE__ */ createEnumStyle<typeof eTraceLevel>({
     NONE: eTraceLevel.NONE,
     ERROR: eTraceLevel.ERROR,
     WARNING: eTraceLevel.WARNING,
     INFORMATION: eTraceLevel.INFORMATION
 }));
+/** A numeric code from `eTraceLevel` or its equivalent number supplied by a JavaScript caller. */
 export type TraceLevel = number | eTraceLevel;
 
+/** Diagnostic identifiers used by 1DS in addition to the shared core messages. */
 export const enum _eExtendedInternalMessageId {
     AuthHandShakeError = 501,
     AuthRedirectFail = 502,
@@ -315,9 +314,11 @@ export const enum _eExtendedInternalMessageId {
 //     PostResponseHandler: _eExtendedInternalMessageId.PostResponseHandler,
 //     SDKNotInitialized: _eExtendedInternalMessageId.SDKNotInitialized
 // })});
+/** Diagnostic identifiers used by 1DS in addition to the shared core messages. */
 export type _ExtendedInternalMessageId = number | _eExtendedInternalMessageId | _eInternalMessageId;
 
 // Following the format styles as defined by .Net (https://docs.microsoft.com/en-us/dotnet/api/system.guid.tostring?view=netcore-3.1)
+/** Formatting choices for generated GUIDs, including separators and enclosing characters. */
 export const enum GuidStyle {
     Numeric = "N",          // 'N' - 32 digits,
     Digits = "D",           // 'D' - 32 digits separated by hyphens,
@@ -325,6 +326,7 @@ export const enum GuidStyle {
     Parentheses = "P"       // 'P' 32 digits separated by hyphens, enclosed in parentheses
 }
 
+/** Flags describing the underlying type and shape of a field passed to the 1DS sanitizer. */
 export const enum FieldValueSanitizerType {
     NotSet = 0x00,
 

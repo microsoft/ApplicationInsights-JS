@@ -3,6 +3,7 @@
 
 import { ContextTagKeys } from "./contracts/ContextTagKeys";
 
+/** Wire-format keys for the context sections of a telemetry item's `ext` object. */
 export const Extensions = {
     UserExt: "user",
     DeviceExt: "device",
@@ -14,4 +15,5 @@ export const Extensions = {
     SDKExt: "sdk"
 };
 
+/** Shared lookup of wire-format keys for application, operation, session and other context tags. */
 export let CtxTagKeys = (/* #__PURE__ */ new ContextTagKeys());

@@ -42,6 +42,7 @@ export const enum eUrlRedactionOptions {
 
 }
 
+/** Modes for removing credentials and sensitive query values from URLs in telemetry. */
 export const UrlRedactionOptions = (/* @__PURE__ */ createEnumStyle<typeof eUrlRedactionOptions>({
     /**
      * The default value, will redact the username and password as well as the default set of query parameters
@@ -77,4 +78,5 @@ export const UrlRedactionOptions = (/* @__PURE__ */ createEnumStyle<typeof eUrlR
 
 }));
 
+/** A boolean redaction switch or a specific `eUrlRedactionOptions` mode. */
 export type UrlRedactionOptions = boolean | eUrlRedactionOptions;

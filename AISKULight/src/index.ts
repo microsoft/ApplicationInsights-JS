@@ -31,9 +31,17 @@ function _chkDiagLevel(value: number) {
 
 
 /**
- * @export
+ * Lightweight SDK that initializes the core and sender without the full browser analytics plugin.
+ * @example
+ * ```ts
+ * import { ApplicationInsights } from "@microsoft/applicationinsights-web-basic";
+ *
+ * const sdk = new ApplicationInsights({ connectionString: "YOUR_CONNECTION_STRING" });
+ * sdk.track({ name: "CatalogOpened", baseType: "EventData", baseData: { name: "CatalogOpened" } });
+ * ```
  */
 export class ApplicationInsights {
+    /** Live settings used by the core and sender. Use `updateCfg` to apply changes after initialization. */
     public readonly config: IConfiguration & IConfig;
 
     /**
@@ -171,10 +179,12 @@ export class ApplicationInsights {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Starts polling the diagnostic logger so queued SDK messages can be sent as telemetry. */
     public pollInternalLogs(): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /** Stops the diagnostic polling timer and processes any remaining log messages. */
     public stopPollingInternalLogs(): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -213,6 +223,7 @@ export class ApplicationInsights {
      * @param plugin - The new plugin to add
      * @param replaceExisting - should any existing plugin be replaced
      * @param doAsync - Should the add be performed asynchronously
+     * @param addCb - Called with the installation result when the operation finishes.
      */
     public addPlugin<T extends IPlugin = ITelemetryPlugin>(plugin: T, replaceExisting: boolean, doAsync: boolean, addCb?: (added?: boolean) => void): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -242,6 +253,11 @@ export class ApplicationInsights {
         return null;
     }
 
+    /**
+     * Registers a callback that can enrich or filter each item before the SDK sends it to the channels.
+     * @param telemetryInitializer - Modify the item in place or return `false` to discard it.
+     * @returns A handle whose `remove()` method unregisters this callback.
+     */
     public addTelemetryInitializer(telemetryInitializer: (item: ITelemetryItem) => boolean | void): ITelemetryInitializerHandler {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
         return null;
@@ -249,8 +265,9 @@ export class ApplicationInsights {
 
     /**
      * Update the configuration used and broadcast the changes to all loaded plugins
-     * @param newConfig - The new configuration is apply
+     * @param newConfig - Settings to apply to this instance.
      * @param mergeExisting - Should the new configuration merge with the existing or just replace it. Default is to merge.
+     * @since 3.3.1
      */
     public updateCfg<T extends IConfiguration = IConfiguration>(newConfig: T, mergeExisting?: boolean): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -258,10 +275,10 @@ export class ApplicationInsights {
 
 
     /**
-     * Watches and tracks changes for accesses to the current config, and if the accessed config changes the
-     * handler will be recalled.
-     * @param handler - The handler to call when the configuration changes
-     * @returns A watcher handler instance that can be used to remove itself when being unloaded
+     * Runs the handler once initialized and again when a configuration property read by the handler changes.
+     * @param handler - Callback that reads the dynamic settings to observe.
+     * @returns A hook whose `rm()` method stops future notifications.
+     * @since 3.0.0
      */
     public onCfgChange(handler: WatcherFunction<IConfiguration>): IUnloadHook {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

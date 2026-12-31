@@ -7,9 +7,10 @@ import { ITelemetryItem } from "./ITelemetryItem";
 import { IPayloadData } from "./IXHROverride";
 
 /**
- * Class to manage sending notifications to all the listeners.
+ * Registration and delivery contract for channel, discard and performance notifications.
  */
 export interface INotificationManager {
+    /** Listeners currently registered to receive SDK notifications. */
     listeners: INotificationListener[];
 
     /**

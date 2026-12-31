@@ -19,6 +19,7 @@ let _aiUser = _aiNameFunc("user");
 let _aiCloud = _aiNameFunc("cloud");
 let _aiInternal = _aiNameFunc("internal");
 
+/** Names of the Application Insights context tags used when constructing an envelope. */
 export interface IContextTagKeys {
 
     /**
@@ -50,7 +51,9 @@ export interface IContextTagKeys {
      * Unique client device id. Computer name in most cases.
      */
     readonly deviceId: string;
+    /** Tag key for the client device's network address. */
     readonly deviceIp: string;
+    /** Tag key for the device's language setting. */
     readonly deviceLanguage: string;
 
     /**
@@ -62,14 +65,18 @@ export interface IContextTagKeys {
      * Model of the device the end user of the application is using. Used for client scenarios. If this field is empty then it is derived from the user agent.
      */
     readonly deviceModel: string;
+    /** Tag key for a human-readable device label. */
     readonly deviceFriendlyName: string;
+    /** Tag key for the type of network used by the device. */
     readonly deviceNetwork: string;
+    /** Tag key for the name of the connected network. */
     readonly deviceNetworkName: string;
 
     /**
      * Client device OEM name taken from the browser.
      */
     readonly deviceOEMName: string;
+    /** Tag key for the operating system name, separate from its version. */
     readonly deviceOS: string;
 
     /**
@@ -86,14 +93,18 @@ export interface IContextTagKeys {
      * Name of the role application is part of. Maps directly to the role name in azure.
      */
     readonly deviceRoleName: string;
+    /** Tag key for the display dimensions in pixels. */
     readonly deviceScreenResolution: string;
 
     /**
      * The type of the device the end user of the application is using. Used primarily to distinguish JavaScript telemetry from server side telemetry. Examples: 'PC', 'Phone', 'Browser'. 'PC' is the default value.
      */
     readonly deviceType: string;
+    /** Tag key for the machine hosting the application. */
     readonly deviceMachineName: string;
+    /** Tag key for the virtual machine hosting the application. */
     readonly deviceVMName: string;
+    /** Tag key for the browser name, separate from its version. */
     readonly deviceBrowser: string;
 
     /**
@@ -141,6 +152,7 @@ export interface IContextTagKeys {
      * The unique identifier of the telemetry item's immediate parent.
      */
     readonly operationParentId: string;
+    /** Tag key for the root of the operation hierarchy. */
     readonly operationRootId: string;
 
     /**
@@ -162,7 +174,9 @@ export interface IContextTagKeys {
      * Boolean value indicating whether the session identified by ai.session.id is first for the user or not.
      */
     readonly sessionIsFirst: string;
+    /** Tag key indicating whether the item belongs to a newly acquired session. */
     readonly sessionIsNew: string;
+    /** Tag key for the date the account was acquired. */
     readonly userAccountAcquisitionDate: string;
 
     /**
@@ -189,22 +203,29 @@ export interface IContextTagKeys {
      * Authenticated user id. The opposite of ai.user.id, this represents the user with a friendly name. Since it's PII information it is not collected by default by most SDKs.
      */
     readonly userAuthUserId: string;
+    /** Tag key for the first observation of the anonymous user. */
     readonly userAnonymousUserAcquisitionDate: string;
+    /** Tag key for the first observation of the authenticated user. */
     readonly userAuthenticatedUserAcquisitionDate: string;
+    /** Tag key for the cloud hosting the application. */
     readonly cloudName: string;
 
     /**
      * Name of the role the application is a part of. Maps directly to the role name in azure.
      */
     readonly cloudRole: string;
+    /** Tag key for the version of the deployed service role. */
     readonly cloudRoleVer: string;
 
     /**
      * Name of the instance where the application is running. Computer name for on-premisis, instance name for Azure.
      */
     readonly cloudRoleInstance: string;
+    /** Tag key for the deployment environment, such as staging or production. */
     readonly cloudEnvironment: string;
+    /** Tag key for the region where the application is deployed. */
     readonly cloudLocation: string;
+    /** Tag key for the deployment unit hosting the application. */
     readonly cloudDeploymentUnit: string;
 
     /**
@@ -233,6 +254,7 @@ export interface IContextTagKeys {
     readonly internalSdkSrc: string;
 }
 
+/** Maps context field names to their wire-format keys, such as `ai.operation.id`. */
 export class ContextTagKeys extends createClassFromInterface<IContextTagKeys>({
     applicationVersion: _aiApplication("ver"),
     applicationBuild: _aiApplication("build"),
@@ -299,6 +321,7 @@ export class ContextTagKeys extends createClassFromInterface<IContextTagKeys>({
     internalSnippet: _aiInternal("snippet"),
     internalSdkSrc: _aiInternal("sdkSrc")
 }) {
+    /** Creates the standard set of context tag keys. Use `CtxTagKeys` to share the default instance. */
     constructor() {
         super();
     }

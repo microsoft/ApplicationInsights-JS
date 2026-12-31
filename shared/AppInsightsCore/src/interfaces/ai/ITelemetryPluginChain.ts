@@ -6,7 +6,7 @@ import { ITelemetryPlugin, ITelemetryProcessor } from "./ITelemetryPlugin";
 import { ITelemetryUnloadState } from "./ITelemetryUnloadState";
 
 /**
- * Configuration provided to SDK core
+ * Pipeline node that proxies a telemetry plugin and links it to the next processor.
  */
 export interface ITelemetryPluginChain extends ITelemetryProcessor {
 

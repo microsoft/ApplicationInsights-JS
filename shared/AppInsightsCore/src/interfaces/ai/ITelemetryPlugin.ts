@@ -32,13 +32,14 @@ export interface ITelemetryProcessor {
 }
 
 /**
- * Configuration provided to SDK core
+ * Plugin that participates in the telemetry processing chain and can forward items to the next processor.
  */
 export interface ITelemetryPlugin extends ITelemetryProcessor, IPlugin {
     /**
      * Set next extension for telemetry processing, this is now optional as plugins should use the
      * processNext() function of the passed IProcessTelemetryContext instead. It is being kept for
      * now for backward compatibility only.
+     * @param next - Plugin or proxy that should receive forwarded telemetry.
      * @deprecated - Use processNext() function of the passed IProcessTelemetryContext instead
      */
     setNextPlugin?: (next: ITelemetryPlugin | ITelemetryPluginChain) => void;
@@ -49,6 +50,7 @@ export interface ITelemetryPlugin extends ITelemetryProcessor, IPlugin {
     readonly priority: number;
 }
 
+/** Lifecycle contract for a component registered with the telemetry core. */
 export interface IPlugin {
     /**
      * Initialize plugin loaded by SDK

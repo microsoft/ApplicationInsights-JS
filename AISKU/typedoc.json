@@ -50,11 +50,11 @@
         "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/AISKU/README.md"
     },
     "navigationLinks": {
-        "GitHub": "https://github.com/Microsoft/ApplicationInsights-JS",
+        "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/AISKU",
         "npm": "https://www.npmjs.com/package/@microsoft/applicationinsights-web"
     },
     "visibilityFilters": {
-        "protected": false,
+        "protected": true,
         "private": false,
         "inherited": true,
         "external": true

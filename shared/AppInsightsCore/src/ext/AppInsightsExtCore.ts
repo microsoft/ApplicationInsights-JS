@@ -41,10 +41,12 @@ const defaultConfig: IConfigDefaults<IExtendedConfiguration> = (/*#__PURE__*/ ob
 }));
 
 /**
+ * Core used by the 1DS SDK to enrich telemetry with OneCollector timing, latency and version metadata.
  * @group Classes
  * @group Entrypoint
  */
 export class AppInsightsExtCore<C extends IExtendedConfiguration = IExtendedConfiguration> extends AppInsightsCore<C> {
+    /** Creates an uninitialized 1DS core. Supply a transmission channel when calling `initialize`. */
     constructor() {
         super();
 
@@ -104,17 +106,24 @@ export class AppInsightsExtCore<C extends IExtendedConfiguration = IExtendedConf
      * Initialize the sdk.
      * @param config - The configuration to initialize the SDK.
      * @param extensions - An array of extensions that are to be used by the core.
+     * @param logger - Optional diagnostic logger to use instead of the default.
+     * @param notificationManager - Optional manager for delivery and performance notifications.
      */
     public initialize(config: C, extensions: IPlugin[], logger?: IDiagnosticLogger, notificationManager?: INotificationManager) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Records the tracking start time and SDK version, defaults invalid latency to normal and invokes the core pipeline.
+     * @param item - Named telemetry item to enrich in place and submit.
+     */
     public track(item: IExtendedTelemetryItem|ITelemetryItem) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
      * Periodically check logger.queue for
+     * @param eventName - Optional event name for the resulting diagnostic telemetry.
      */
     public pollInternalLogs(eventName?: string): ITimerHandler {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

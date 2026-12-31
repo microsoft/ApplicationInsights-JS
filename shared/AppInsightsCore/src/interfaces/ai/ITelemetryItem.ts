@@ -3,26 +3,26 @@
 "use strict";
 
 /**
- * Telemety item supported in Core
+ * Named unit of telemetry passed through the core pipeline. Plugins can enrich it before channel serialization.
  */
 export interface ITelemetryItem {
     /**
-     * CommonSchema Version of this SDK
+     * Common Schema version of the item. The core supplies `4.0` when omitted.
      */
     ver?: string;
 
     /**
-     * Unique name of the telemetry item
+     * Required name identifying the kind of telemetry being reported, not a unique ID for each occurrence.
      */
     name: string;
 
     /**
-     * Timestamp when item was sent
+     * ISO timestamp for the event. Defaults to the time the core processes the tracking call.
      */
     time?: string;
 
     /**
-     * Identifier of the resource that uniquely identifies which resource data is sent to
+     * Destination instrumentation key. Defaults to the key configured on the core.
      */
     iKey?: string;
 
@@ -37,26 +37,28 @@ export interface ITelemetryItem {
     tags?: Tags; // Tags[] is deprecated since 4.1.0
 
     /**
-     * Custom data
+     * Additional application-defined dimensions for this occurrence.
      */
     data?:ICustomProperties;
 
     /**
-     * Telemetry type used for part B
+     * Schema name for the domain-specific payload, such as `EventData`.
      */
     baseType?: string;
 
     /**
-     * Based on schema for part B
+     * Domain-specific fields matching `baseType`, such as an event name and measurements.
      */
     baseData?: { [key: string]: any };
 
 }
 
+/** Map of telemetry context keys to values associated with the item. */
 export interface Tags {
     [key: string]: any;
 }
 
+/** Application-defined dimensions to attach to a telemetry item as name and value pairs. */
 export interface ICustomProperties {
     [key: string]: any;
 }

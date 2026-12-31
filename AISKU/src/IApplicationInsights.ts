@@ -11,7 +11,9 @@ import { IPromise } from "@nevware21/ts-async";
 
 export { IRequestHeaders };
 
+/** Browser SDK instance returned by {@link ApplicationInsights.loadAppInsights}, including its analytics and dependency APIs. */
 export interface IApplicationInsights<CfgType extends IConfiguration = IConfiguration> extends IAppInsights, IDependenciesPlugin, IPropertiesPlugin, ITraceHost<CfgType> {
+    /** Analytics plugin that handles page views, events, metrics, traces and exceptions for this instance. */
     appInsights: AnalyticsPlugin;
 
     /**
@@ -29,24 +31,28 @@ export interface IApplicationInsights<CfgType extends IConfiguration = IConfigur
     readonly trace: ITraceApi | null;
 
     /**
-     * Attempt to flush data immediately; If executing asynchronously (the default) and
-     * you DO NOT pass a callback function then a [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html)
-     * will be returned which will resolve once the flush is complete. The actual implementation of the `IPromise`
-     * will be a native Promise (if supported) or the default as supplied by [ts-async library](https://github.com/nevware21/ts-async)
-     * @param async - send data asynchronously when true
-     * @param callBack - if specified, notify caller when send is complete, the channel should return true to indicate to the caller that it will be called.
-     * If the caller doesn't return true the caller should assume that it may never be called.
-     * @returns - If a callback is provided `true` to indicate that callback will be called after the flush is complete otherwise the caller
-     * should assume that any provided callback will never be called, Nothing or if occurring asynchronously a
-     * [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) which will be resolved once the unload is complete,
-     * the [IPromise](https://nevware21.github.io/ts-async/typedoc/interfaces/IPromise.html) will only be returned when no callback is provided
-     * and async is true.
+     * Requests an immediate flush of buffered telemetry without unloading the SDK.
+     * @param async - Allow asynchronous delivery. Defaults to `true`.
+     * @param callBack - Called when all channels report completion. This is not a delivery receipt.
+     * @returns A promise when flushing asynchronously without a callback, otherwise nothing.
      */
     flush: (async?: boolean, callBack?: () => void) => void | IPromise<void>;
 
+    /**
+     * Requests a best-effort flush from each channel before the page exits. Delivery is not guaranteed.
+     * @param async - Allow asynchronous sending for channels without a dedicated unload method. Defaults to `true`.
+     */
     onunloadFlush: (async?: boolean) => void;
+    /** Returns the built-in sender used to buffer and transmit Application Insights telemetry. */
     getSender: () => Sender;
+    /**
+     * Associates subsequent telemetry with a signed-in user. Clear the context on sign-out.
+     * @param authenticatedUserId - Opaque user identifier. Do not use a name or email address.
+     * @param accountId - Optional account identifier shared by users of the same account.
+     * @param storeInCookie - Persist the identifiers across page loads. Defaults to `false`.
+     */
     setAuthenticatedUserContext(authenticatedUserId: string, accountId?: string, storeInCookie?: boolean): void;
+    /** Removes the authenticated user and account identifiers and clears their cookie without changing the anonymous user ID. */
     clearAuthenticatedUserContext(): void;
 
     /**
@@ -80,14 +86,16 @@ export interface IApplicationInsights<CfgType extends IConfiguration = IConfigur
      * @param plugin - The new plugin to add
      * @param replaceExisting - should any existing plugin be replaced
      * @param doAsync - Should the add be performed asynchronously
+     * @param addCb - Called with the installation result when the operation finishes.
      */
     addPlugin<T extends IPlugin = ITelemetryPlugin>(plugin: T, replaceExisting: boolean, doAsync: boolean, addCb?: (added?: boolean) => void): void;
   
     /**
      * Update the configuration used and broadcast the changes to all loaded plugins, this does NOT support updating, adding or removing
      * any the plugins. It will notify (if supported) that the configuration has changed but it will not remove or add any new plugins
-     * @param newConfig - The new configuration is apply
+     * @param newConfig - Settings to apply to this instance.
      * @param mergeExisting - Should the new configuration merge with the existing or just replace it. Default is to merge.
+     * @since 3.0.0
      */
     updateCfg<T extends IConfiguration = IConfiguration>(newConfig: T, mergeExisting?: boolean): void;
   

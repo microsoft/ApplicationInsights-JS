@@ -22,14 +22,24 @@ const _internalEndpoints: string[] = [
 
 let _correlationIdPrefix: string = "cid-v1:";
 
+/**
+ * Checks an endpoint against the SDK's built-in ingestion URLs to avoid tracking its own requests.
+ * @param endpointUrl - Full endpoint URL to compare, ignoring case.
+ * @returns Whether the URL matches a known internal endpoint.
+ */
 export function isInternalApplicationInsightsEndpoint(endpointUrl: string): boolean {
     return arrIndexOf(_internalEndpoints, endpointUrl.toLowerCase()) !== -1;
 }
 
+/**
+ * Changes the shared prefix used for application IDs in request correlation context.
+ * @param prefix - Prefix to use for subsequent correlation operations.
+ */
 export function correlationIdSetPrefix(prefix: string) {
     _correlationIdPrefix = prefix;
 }
 
+/** Returns the prefix used to identify an application ID in request correlation context. */
 export function correlationIdGetPrefix() {
     return _correlationIdPrefix;
 }
@@ -40,6 +50,9 @@ export function correlationIdGetPrefix() {
  * they are regex-ed across correlationHeaderDomains and correlationHeaderExcludedDomains to determine if headers are included.
  * Some environments don't give information on currentHost via window.location.host (e.g. Cordova). In these cases, the user must
  * manually supply domains to include correlation headers on. Else, no headers will be included at all.
+ * @param config - Correlation switches, domain filters and exclusion patterns.
+ * @param requestUrl - Absolute URL of the outgoing request.
+ * @param currentHost - Host of the current page for same-origin comparison.
  */
 export function correlationIdCanIncludeCorrelationHeader(config: ICorrelationConfig, requestUrl: string, currentHost?: string) {
     if (!requestUrl || (config && config.disableCorrelationHeaders)) {
@@ -97,6 +110,7 @@ export function correlationIdCanIncludeCorrelationHeader(config: ICorrelationCon
 
 /**
  * Combines target appId and target role name from response header.
+ * @param responseHeader - Request-Context response header to inspect.
  */
 export function correlationIdGetCorrelationContext(responseHeader: string) {
     if (responseHeader) {
@@ -109,6 +123,8 @@ export function correlationIdGetCorrelationContext(responseHeader: string) {
 
 /**
  * Gets key from correlation response header
+ * @param responseHeader - Request-Context response header to inspect.
+ * @param key - Name of the field to extract.
  */
 export function correlationIdGetCorrelationContextValue(responseHeader: string, key: string) {
     if (responseHeader) {
@@ -152,6 +168,7 @@ export function AjaxHelperParseDependencyPath(logger: IDiagnosticLogger, absolut
     };
 }
 
+/** Returns milliseconds since the Unix epoch using navigation timing when available and the system clock otherwise. */
 export function dateTimeUtilsNow() {
     // returns the window or webworker performance object
     let perf = getPerformance();
@@ -166,6 +183,12 @@ export function dateTimeUtilsNow() {
     return dateNow();
 }
 
+/**
+ * Computes the interval between two timestamps in the same units.
+ * @param start - Beginning of the interval.
+ * @param end - End of the interval.
+ * @returns `end - start`, or `null` when either timestamp is zero or missing.
+ */
 export function dateTimeUtilsDuration(start: number, end: number): number {
     let result = null;
     if (start !== 0 && end !== 0 && !isNullOrUndefined(start) && !isNullOrUndefined(end)) {

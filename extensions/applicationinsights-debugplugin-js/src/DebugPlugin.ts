@@ -74,12 +74,16 @@ const getDefaultConfig = (): IDebugConfig => {
     return config;
 }
 
+/** Observes selected SDK calls and notifications to help diagnose telemetry processing. */
 export default class DebugPlugin extends BaseTelemetryPlugin {
 
+    /** Key used to look up the debug plugin and its `extensionConfig` settings. */
     public static identifier: string = "DebugPlugin";
 
+    /** Key used to look up the debug plugin and its `extensionConfig` settings. */
     public identifier: string = DebugPlugin.identifier;
 
+    /** Creates the debug plugin. Configure the calls to observe before registering it with the core. */
     constructor() {
         super();
         let dashboard: Dashboard;
@@ -403,10 +407,22 @@ export default class DebugPlugin extends BaseTelemetryPlugin {
         });
     }
 
+    /**
+     * Attaches debugging hooks for the selected SDK methods and notifications.
+     * @param config - SDK settings, including overrides for the debug plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration | IDebugPluginConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?: ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Observes the item for debugging and passes it to the next plugin.
+     * @param event - Item received by the debug plugin.
+     * @param itemCtx - Processing context used to continue the current chain.
+     */
     processTelemetry(event: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

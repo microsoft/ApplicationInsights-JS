@@ -18,6 +18,7 @@ import { ITelemetryUpdateState } from "./ITelemetryUpdateState";
 //     MergeDefaultFromRootOrDefault = 2,
 // }
 
+/** Common pipeline state used to resolve plugin settings and traverse the remaining processing chain. */
 export interface IBaseProcessingContext {
     /**
      * The current core instance for the request
@@ -64,6 +65,7 @@ export interface IBaseProcessingContext {
 
     /**
      * Helper to set the next plugin proxy
+     * @param nextCtx - Next plugin proxy, or `null` to stop traversal.
      */
     setNext: (nextCtx: ITelemetryPluginChain) => void;
 
@@ -122,7 +124,7 @@ export interface IProcessTelemetryUnloadContext extends IBaseProcessingContext {
 
     /**
      * This Plugin has finished unloading, so unload the next one
-     * @param uploadState - The state of the unload process
+     * @param unloadState - Unload reason and execution state to pass to the next plugin.
      * @returns boolean (true) if there is no more plugins to process otherwise false or undefined (void)
      */
     processNext: (unloadState: ITelemetryUnloadState) => boolean | void;

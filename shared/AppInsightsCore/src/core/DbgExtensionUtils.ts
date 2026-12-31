@@ -35,6 +35,11 @@ function _getExtensionNamespace() {
     return _aiNamespace;
 }
 
+/**
+ * Looks up the browser debugging extension registered with the SDK.
+ * @param config - Settings controlling discovery of the extension.
+ * @returns The extension when available, otherwise no extension.
+ */
 export function getDebugExt(config: IConfiguration): IDbgExtension {
     let ns = _aiNamespace;
     if (!ns && config.disableDbgExt !== true) {
@@ -44,6 +49,11 @@ export function getDebugExt(config: IConfiguration): IDbgExtension {
     return ns ? ns["ChromeDbgExt"] : null;
 }
 
+/**
+ * Obtains the shared listener that proxies SDK notifications to the debug extension.
+ * @param config - Settings consulted when forwarding notifications.
+ * @returns A listener suitable for registration with the notification manager.
+ */
 export function getDebugListener(config: IConfiguration): INotificationListener {
     if (!_debugListener) {
         _debugListener = {};

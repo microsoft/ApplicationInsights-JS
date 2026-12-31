@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** Browser, language and consent context associated with the current web client. */
 export interface IWeb {
     /**
      * Browser name, set at ingestion

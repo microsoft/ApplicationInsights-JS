@@ -239,10 +239,10 @@ function _createInternalContext<T extends IBaseProcessingContext>(telemetryChain
 
 /**
  * Creates a new Telemetry Item context with the current config, core and plugin execution chain
- * @param plugins - The plugin instances that will be executed
- * @param config - The current config
  * @param core - The current core instance
  * @param startAt - Identifies the next plugin to execute, if null there is no "next" plugin and if undefined it should assume the start of the chain
+ * @param telemetryChain - Chain of plugins available for this operation.
+ * @param cfg - Current SDK configuration.
  */
 export function createProcessTelemetryContext(telemetryChain: ITelemetryPluginChain | null, cfg: IConfiguration, core:IAppInsightsCore, startAt?: IPlugin): IProcessTelemetryContext {
     let config = createDynamicConfig(cfg);

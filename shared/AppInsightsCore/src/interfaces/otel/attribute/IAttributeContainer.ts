@@ -26,6 +26,7 @@ export const enum eAttributeFilter {
     LocalOrDeleted = 2
 }
 
+/** Filter flags used to select attributes from the container. */
 export type AttributeFilter = number | eAttributeFilter;
 
 /**

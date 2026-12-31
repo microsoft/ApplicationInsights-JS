@@ -4,19 +4,14 @@
 import { IPartC } from "./IPartC";
 import { SeverityLevel } from "./contracts/SeverityLevel";
 
+/** Diagnostic message and severity submitted through `trackTrace`. */
 export interface ITraceTelemetry extends IPartC {
-    /**
-     * @description A message string
-     */
+    /** Text of the diagnostic entry. Keep variable dimensions in the item's properties. */
     message: string;
 
-    /**
-     * @description Severity level of the logging message used for filtering in the portal
-     */
+    /** Severity used to filter diagnostic messages in Application Insights. */
     severityLevel?: SeverityLevel;
 
-    /**
-     * @description custom defiend iKey
-     */
+    /** Instrumentation key override for this item. Omit it to use the SDK's configured destination. */
     iKey?: string;
 }

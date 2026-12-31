@@ -131,6 +131,7 @@ export function useSpan<T extends ITraceHost, A extends unknown[], F extends (th
  * This provides automatic span lifecycle management and context propagation. If the function
  * is asynchronous the span will be ended when the returned Promise resolves or rejects.
  * Note: The callback will be executed even if the traceHost is unable to create a span (returns null).
+ * @param traceHost - SDK instance that creates the span and manages the active scope.
  * @param name - The name of the span, should be descriptive of the operation being traced
  * @param fn - The function to execute within the span's active context
  * @param thisArg - The `this` argument for the callback. If not provided, ISpanScope is used as `this`
@@ -153,6 +154,7 @@ export function startActiveSpan<T extends ITraceHost, F extends (this: ThisParam
  * This provides automatic span lifecycle management and context propagation. If the function
  * is asynchronous the span will be ended when the returned Promise resolves or rejects.
  * Note: The callback will be executed even if the traceHost is unable to create a span (returns null).
+ * @param traceHost - SDK instance that creates the span and manages the active scope.
  * @param name - The name of the span, should be descriptive of the operation being traced
  * @param options - Optional configuration for span creation (parent context, attributes, etc.)
  * @param fn - The function to execute within the span's active context
@@ -176,8 +178,8 @@ export function startActiveSpan<T extends ITraceHost, F extends (this: ThisParam
  * This provides automatic span lifecycle management and context propagation. If the function
  * is asynchronous the span will be ended when the returned Promise resolves or rejects.
  * Note: The callback will be executed even if the traceHost is unable to create a span (returns null).
- * @remarks
  * This overloaded version supports both optional span creation options and the `this` argument for the callback.
+ * @param traceHost - SDK instance that creates the span and manages the active scope.
  * @param name - The name of the span, should be descriptive of the operation being traced
  * @param optionsOrFn - Optional configuration for span creation (parent context, attributes, etc.) or the function to execute within the span's active context
  * @param maybeFnOrThis - The function to execute within the span's active context or the `this` argument for the callback
@@ -250,6 +252,7 @@ export function startActiveSpan<T extends ITraceHost, F extends (this: ThisParam
 
 /**
  * Returns true if the passed spanContext of type  {@link IDistributedTraceContext} or {@link IDistributedTraceInit} is valid.
+ * @param spanContext - Context whose trace and span identifiers should be checked.
  * @return true if this {@link IDistributedTraceContext} is valid.
  */
 /*#__NO_SIDE_EFFECTS__*/
@@ -261,6 +264,7 @@ export function isSpanContextValid(spanContext: IDistributedTraceContext | IDist
  * Wrap the given {@link IDistributedTraceContext} in a new non-recording {@link IReadableSpan}
  *
  * @param spanContext - span context to be wrapped
+ * @param otelApi - OpenTelemetry API that owns the non-recording span.
  * @returns a new non-recording {@link IReadableSpan} with the provided context
  */
 export function wrapSpanContext(otelApi: IOTelApi, spanContext: IDistributedTraceContext | IDistributedTraceInit | IOTelSpanContext): IReadableSpan {

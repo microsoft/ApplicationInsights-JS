@@ -6,42 +6,29 @@ import { IPartC } from "./IPartC";
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** A numeric measurement or an aggregate of measurements with the same name. */
 export interface IMetricTelemetry extends IPartC {
-    /**
-     * @description (required) - name of this metric
-     */
+    /** Stable metric name shared by observations of the same quantity and unit. */
     name: string;
 
-    /**
-     * @description (required) - Recorded value/average for this metric
-     */
+    /** Value for a single observation, or the arithmetic mean of the samples represented by this item. */
     average: number;
 
     /**
-     * @description (optional) Number of samples represented by the average.
-     * @default sampleCount=1
+     * Number of observations represented by `average`. Omit for a single measurement.
+     * @defaultValue 1
      */
     sampleCount?: number;
 
-    /**
-     * @description (optional) The smallest measurement in the sample. Defaults to the average
-     * @default min=average
-     */
+    /** Smallest observation in the aggregate. Omit for a single measurement. */
     min?: number;
 
-    /**
-     * @description (optional) The largest measurement in the sample. Defaults to the average.
-     * @default max=average
-     */
+    /** Largest observation in the aggregate. Omit for a single measurement. */
     max?: number;
 
-    /**
-     * (optional) The standard deviation measurement in the sample, Defaults to undefined which results in zero.
-     */
+    /** Standard deviation of the observations. Omit when reporting a single measurement. */
     stdDev?: number;
 
-     /**
-     * @description custom defined iKey
-     */
+    /** Instrumentation key override for this item. Omit it to use the SDK's configured destination. */
     iKey?: string;
 }

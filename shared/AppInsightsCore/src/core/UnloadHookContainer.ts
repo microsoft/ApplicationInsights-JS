@@ -15,7 +15,15 @@ let _hookAddMonitor: ((state: string, hooks: Array<ILegacyUnloadHook | IUnloadHo
  * @param hooks - The single hook or an array of IInstrumentHook objects
  */
 export interface IUnloadHookContainer {
+    /**
+     * Registers one or more removal hooks for cleanup when the owner unloads.
+     * @param hooks - Single hook, array or iterator of hooks, including legacy removal handles.
+     */
     add: (hooks: IUnloadHook | IUnloadHook[] | Iterator<IUnloadHook> | ILegacyUnloadHook | ILegacyUnloadHook[] | Iterator<ILegacyUnloadHook>) => void;
+    /**
+     * Runs the registered removal hooks and empties the container.
+     * @param logger - Receives diagnostics if a removal hook fails.
+     */
     run: (logger?: IDiagnosticLogger) => void;
 }
 

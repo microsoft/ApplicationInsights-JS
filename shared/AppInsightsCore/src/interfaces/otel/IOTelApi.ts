@@ -12,17 +12,12 @@ import { IOTelTracerProvider } from "./trace/IOTelTracerProvider";
  *
  * @example
  * ```typescript
- * // Get a tracer from the API instance
- * const tracer = otelApi.getTracer("my-component");
+ * import type { IOTelApi } from "@microsoft/applicationinsights-core-js";
  *
- * // Create a span
- * const span = tracer.startSpan("operation");
- *
- * // Access context manager
- * const currentContext = otelApi.context.active();
- *
- * // Access trace API
- * const activeSpan = otelApi.trace.getActiveSpan();
+ * function recordRefresh(api: IOTelApi) {
+ *     const tracer = api.getTracer("catalog");
+ *     return tracer.startActiveSpan("refresh", () => api.trace.getActiveSpan());
+ * }
  * ```
  *
  * @since 3.4.0

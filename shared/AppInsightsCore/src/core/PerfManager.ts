@@ -14,8 +14,11 @@ const strChildrenContextKey = "ChildrenContextKey";
 
 let _defaultPerfManager: IPerfManager = null;
 
+/** Measures elapsed time for an SDK operation and computes exclusive time by subtracting child operations. */
 export class PerfEvent implements IPerfEvent {
+    /** Context key linking a nested performance event to its parent. */
     public static ParentContextKey = "parent";
+    /** Context key for child events whose elapsed time contributes to the parent's total time. */
     public static ChildrenContextKey = "childEvts";
     
     /**
@@ -56,12 +59,27 @@ export class PerfEvent implements IPerfEvent {
      */
     isChildEvt: () => boolean;
 
+    /**
+     * Returns the named context value associated with this performance event.
+     * @param key - Name of the context value to read.
+     */
     getCtx?: (key: string) => any | null | undefined;
 
+    /**
+     * Set the named additional context to be associated with this perf event, this will replace any existing value
+     * @param key - Name of the context entry.
+     * @param value - Value to associate with this performance event.
+     */
     setCtx?: (key: string, value: any) => void;
 
     complete: () => void;
 
+    /**
+     * Starts measuring an operation. Call `complete()` when the operation finishes.
+     * @param name - Operation name shown in performance notifications.
+     * @param payloadDetails - Callback supplying additional details on demand.
+     * @param isAsync - Whether the measured operation is asynchronous.
+     */
     constructor(name: string, payloadDetails: () => any, isAsync: boolean) {
         let _self = this;
         _self.start = utcNow();
@@ -136,6 +154,7 @@ export class PerfEvent implements IPerfEvent {
     }
 }
 
+/** Creates performance events, maintains their execution context and notifies listeners when measurements finish. */
 export class PerfManager implements IPerfManager  {
     /**
      * General bucket used for execution context set and retrieved via setCtx() and getCtx.
@@ -143,6 +162,10 @@ export class PerfManager implements IPerfManager  {
      */
     private ctx: { [key: string] : any } = {};
 
+    /**
+     * Creates a manager for nested SDK performance measurements.
+     * @param manager - Notification manager to receive completed performance events.
+     */
     constructor(manager?: INotificationManager) {
 
         dynamicProto(PerfManager, this, (_self) => {
@@ -180,8 +203,8 @@ export class PerfManager implements IPerfManager  {
      * Create a new event and start timing, the manager may return null/undefined to indicate that it does not
      * want to monitor this source event.
      * @param src - The source name of the event
-     * @param payloadDetails - An optional callback function to fetch the payload details for the event.
      * @param isAsync - Is the event occurring from a async event
+     * @param payload - Optional callback that supplies operation details on demand.
      */
     public create(src: string, payload?: any, isAsync?: boolean): IPerfEvent | null | undefined {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

@@ -7,8 +7,10 @@ import { STR_EMPTY } from "../constants/InternalConstants";
 import { random32 } from "./RandomHelper";
 
 // Added to help with minfication
+/** String returned by `typeof` for an undefined value, not the JavaScript value `undefined`. */
 export const Undefined = strShimUndefined;
 
+/** Returns a newly generated GUID in hyphenated hexadecimal form for use as an identifier. */
 export function newGuid(): string {
     const uuid = generateW3CId();
 

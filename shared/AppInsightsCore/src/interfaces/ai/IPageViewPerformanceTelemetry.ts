@@ -3,6 +3,7 @@
 
 import { IPartC } from "./IPartC";
 
+/** Timing breakdown for a page load, including network, request, response and DOM processing times. */
 export interface IPageViewPerformanceTelemetry extends IPartC {
     /**
      * name String - The name of the page. Defaults to the document title.
@@ -39,6 +40,7 @@ export interface IPageViewPerformanceTelemetry extends IPartC {
     domProcessing?: string;
 }
 
+/** Page load timings with the identifiers and validation state used during SDK processing. */
 export interface IPageViewPerformanceTelemetryInternal extends IPageViewPerformanceTelemetry {
     /**
      * An identifier assigned to each distinct impression for the purposes of correlating with pageview.

@@ -8,6 +8,19 @@ import { ConnectionString, ConnectionStringKey } from "../interfaces/ai/Connecti
 const _FIELDS_SEPARATOR = ";";
 const _FIELD_KEY_VALUE_SEPARATOR = "=";
 
+/**
+ * Parses semicolon-separated `key=value` pairs and normalizes field names to lowercase.
+ * An explicit ingestion endpoint takes precedence over one derived from `EndpointSuffix` and `Location`.
+ * @param connectionString - Application Insights connection string to parse.
+ * @returns Parsed fields with a resolved ingestion endpoint, or an empty object when no valid pairs are present.
+ * @example
+ * Import `parseConnectionString` from `@microsoft/applicationinsights-core-js`.
+ *
+ * ```ts
+ * const settings = parseConnectionString("EndpointSuffix=example.org;Location=west");
+ * // settings.ingestionendpoint is "https://west.dc.example.org"
+ * ```
+ */
 export function parseConnectionString(connectionString?: string): ConnectionString {
     if (!connectionString) {
         return {};
@@ -46,6 +59,7 @@ export function parseConnectionString(connectionString?: string): ConnectionStri
     return result;
 }
 
+/** Compatibility object exposing `parseConnectionString` through its `parse` method. */
 export const ConnectionStringParser = {
     parse: parseConnectionString
 };

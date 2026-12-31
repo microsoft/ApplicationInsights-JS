@@ -5,7 +5,9 @@ import { DistributedTracingModes } from "../../enums/ai/Enums";
 import { IRequestContext } from "./IRequestContext";
 import { ICustomProperties } from "./ITelemetryItem";
 
+/** Controls automatic dependency tracking and which outgoing requests may carry correlation headers. */
 export interface ICorrelationConfig {
+    /** Allows correlation headers on eligible cross-origin requests. The server must allow those headers via CORS. */
     enableCorsCorrelation: boolean;
 
     /**
@@ -62,6 +64,7 @@ export interface ICorrelationConfig {
      * ```
      */
     correlationHeaderExcludePatterns?: RegExp[];
+    /** Prevents automatic correlation headers from being added to outgoing requests. */
     disableCorrelationHeaders: boolean;
 
     /**
@@ -74,12 +77,19 @@ export interface ICorrelationConfig {
      */
     distributedTracingMode: DistributedTracingModes;
     
+    /** Maximum number of automatically tracked requests per page view. Set to `-1` for no limit. */
     maxAjaxCallsPerView: number;
+    /** Disables automatic dependency collection for XMLHttpRequest calls. */
     disableAjaxTracking: boolean;
+    /** Disables automatic dependency collection for fetch requests. */
     disableFetchTracking: boolean;
+    /** Application identifier used to build the `Request-Context` correlation header. */
     appId?: string;
+    /** Captures outgoing headers for dependency telemetry, subject to `ignoreHeaders`. */
     enableRequestHeaderTracking?: boolean;
+    /** Captures accessible response headers for dependency telemetry, subject to `ignoreHeaders`. */
     enableResponseHeaderTracking?: boolean;
+    /** Includes available error status text in failed dependency telemetry. */
     enableAjaxErrorStatusText?: boolean;
 
     /**
@@ -179,6 +189,7 @@ export interface ICorrelationConfig {
     /**
      * Provide a way to enrich dependencies logs with context at the beginning of api call.
      * Default is undefined.
+     * @param requestContext - Available request, response and HTTP status details.
      */
     addRequestContext?: (requestContext?: IRequestContext) => ICustomProperties;
 

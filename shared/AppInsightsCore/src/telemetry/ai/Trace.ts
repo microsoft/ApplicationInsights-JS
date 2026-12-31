@@ -11,13 +11,16 @@ import { dataSanitizeMeasurements, dataSanitizeMessage, dataSanitizeProperties }
 import { TraceDataType } from "./DataTypes";
 import { TraceEnvelopeType } from "./EnvelopeTypes";
 
+/** Ingestion payload for an application log message, its severity and optional custom dimensions. */
 export class Trace implements IMessageData, ISerializable {
     /**
+     * Envelope name template for a diagnostic message. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant TraceEnvelopeType instead.
      */
     public static envelopeType = TraceEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for a diagnostic message.
      * @deprecated Use the constant TraceDataType instead.
      */
     public static dataType = TraceDataType;
@@ -56,6 +59,11 @@ export class Trace implements IMessageData, ISerializable {
  
     /**
      * Constructs a new instance of the TraceTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param message - Diagnostic text to record.
+     * @param severityLevel - Severity for filtering the trace.
+     * @param properties - Custom trace dimensions.
+     * @param measurements - Numeric observations for this message.
      */
     constructor(logger: IDiagnosticLogger, message: string, severityLevel?: SeverityLevel, properties?: any, measurements?: { [key: string]: number }) {
         let _self = this;

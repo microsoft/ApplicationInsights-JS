@@ -3,6 +3,7 @@
 */
 
 // Behavior enum values
+/** Interaction categories recorded with click analytics page actions. */
 export enum Behavior {
     UNDEFINED = 0,				// default, Undefined
 

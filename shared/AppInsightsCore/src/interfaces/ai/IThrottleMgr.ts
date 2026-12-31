@@ -109,6 +109,9 @@ export interface IThrottleResult {
 
 /**
  * Runs a dynamically configured feature operation when its throttle allows it.
+ * @param feature - Name used to look up opt-in and throttle settings.
+ * @param callback - Operation to execute when enabled and allowed.
+ * @param sdkDefaultState - Default state when the feature has no explicit setting.
  * @since 3.4.4
  */
 export type UseFeatureFn = (feature: string, callback: () => void, sdkDefaultState?: boolean) => IThrottleResult | null;

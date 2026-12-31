@@ -182,6 +182,7 @@ export interface IDistributedTraceInit {
     traceState?: IW3cTraceState | IOTelTraceState;
 }
 
+/** Active trace identifiers, flags and state used to correlate related telemetry and downstream requests. */
 export interface IDistributedTraceContext extends IDistributedTraceInit {
 
     /**
@@ -271,7 +272,8 @@ export interface IDistributedTraceContext extends IDistributedTraceInit {
      * @remarks It is NOT recommended that you dynamically change this value after creation and it is actively
      * being used as this may affect anyone accessing this context (as a parent for instance). You should logically
      * treat this as readonly after creation.
-     * @remarks If you update this value, it will only update for the current context, not the parent context,
+     *
+     * If you update this value, it will only update for the current context, not the parent context,
      * if you need to update the current and ALL parent contexts, use the `setTraceId` method which
      * provides the previous behavior.
      * @since 3.4.0
@@ -305,7 +307,7 @@ export interface IDistributedTraceContext extends IDistributedTraceInit {
      * caller may have recorded trace data. A caller who does not record trace
      * data out-of-band leaves this flag unset.
      *
-     * see {@link eW3CTraceFlags} for valid flag values.
+     * See [trace flags](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/enums/eW3CTraceFlags.html).
      *
      * @remarks If you update this value, it will only update for the current context, not the parent context,
      * if you need to update the current and ALL parent contexts, use the `setTraceFlags` method.
@@ -314,10 +316,10 @@ export interface IDistributedTraceContext extends IDistributedTraceInit {
     traceFlags?: number;
    
     /**
-     * Returns the current trace state which will be used to propgate context across different services.
-     * Updating (adding / removing keys) of the trace state will modify the current context.IOTelTraceState
-     * @remarks Unlike the OpenTelemetry {@link IOTelTraceState}, this value is a mutable object, so you can
-     * modify it directly you do not need to reassign the new value to this property.
+     * Trace state to propagate across services. Adding or removing keys updates the current context in place,
+     * unlike OpenTelemetry's immutable trace state.
+     * @see
+     * [Trace state](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/interfaces/IOTelTraceState.html)
      * @since 3.4.0
      */
     readonly traceState: IW3cTraceState;

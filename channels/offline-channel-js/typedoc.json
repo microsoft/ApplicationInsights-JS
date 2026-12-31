@@ -46,14 +46,14 @@
     },
     "sidebarLinks": {
         "Changelog": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/RELEASES.md",
-        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/channels/offline-channel-js",
+        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/channels/offline-channel-js/README.md"
     },
     "navigationLinks": {
         "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/channels/offline-channel-js",
         "npm": "https://www.npmjs.com/package/@microsoft/applicationinsights-offlinechannel-js"
     },
     "visibilityFilters": {
-        "protected": false,
+        "protected": true,
         "private": false,
         "inherited": true,
         "external": true

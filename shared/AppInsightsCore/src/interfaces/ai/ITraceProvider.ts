@@ -59,9 +59,7 @@ export interface ITraceProvider {
  */
 export interface ITraceHost<CfgType extends IConfiguration = IConfiguration> {
 
-    /*
-    * Config object that was used to initialize AppInsights / ITraceHost
-    */
+    /** Live SDK configuration used by this instance, including updates applied after initialization. */
     readonly config: CfgType;
 
     /**
@@ -73,6 +71,7 @@ export interface ITraceHost<CfgType extends IConfiguration = IConfiguration> {
 
     /**
      * Sets the current distributed trace context for this instance if available
+     * @param newTraceCtx - Replacement context, or `null` or `undefined` to clear the current context.
      */
     setTraceCtx(newTraceCtx: IDistributedTraceContext | null | undefined): void;
 
@@ -89,8 +88,10 @@ export interface ITraceHost<CfgType extends IConfiguration = IConfiguration> {
      * @returns A new span instance, or null if no trace provider is available
      * @since 3.4.0
      *
-     * @see {@link IReadableSpan} - Interface for individual spans
-     * @see {@link IOTelSpanOptions} - Configuration options for span creation
+     * @see
+     * [Readable span](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/interfaces/IReadableSpan.html)
+     * @see
+     * [Options](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/interfaces/IOTelSpanOptions.html)
       */
     startSpan(name: string, options?: IOTelSpanOptions, parent?: IDistributedTraceContext): IReadableSpan | null;
 

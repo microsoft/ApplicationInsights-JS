@@ -13,23 +13,11 @@ import { IReadableSpan } from "./IReadableSpan";
  *
  * @example
  * ```typescript
- * // Get a tracer instance
- * const tracer = otelApi.getTracer('my-service');
+ * import type { IOTelTracer } from "@microsoft/applicationinsights-core-js";
  *
- * // Create a simple span
- * const span = tracer.startSpan('database-query');
- * span.setAttribute('db.operation', 'SELECT');
- * span.end();
- *
- * // Create an active span with automatic context management
- * tracer.startActiveSpan('process-request', (span) => {
- *   span.setAttribute('request.id', '12345');
- *
- *   // Any spans created within this block will be children of this span
- *   processRequest();
- *
- *   span.end();
- * });
+ * function countItems(tracer: IOTelTracer, items: string[]) {
+ *     return tracer.startActiveSpan("catalog.count", { attributes: { "catalog.size": items.length } }, () => items.length);
+ * }
  * ```
  *
  * @see {@link IReadableSpan} - Interface for individual spans
@@ -57,91 +45,36 @@ export interface IOTelTracer {
      *
      * @example
      * ```typescript
-     * const span = tracer.startSpan('database-operation');
-     * if (span) {
-     *   try {
-     *     span.setAttribute('db.table', 'users');
-     *     span.setAttribute('db.operation', 'SELECT');
+     * import type { IOTelTracer } from "@microsoft/applicationinsights-core-js";
      *
-     *     // Perform database operation
-     *     const result = await db.query('SELECT * FROM users');
-     *
-     *     span.setAttributes({
-     *       'db.rows_affected': result.length,
-     *       'operation.success': true
-     *     });
-     *   } catch (error) {
-     *     span.setStatus({
-     *       code: SpanStatusCode.ERROR,
-     *       message: error.message
-     *     });
-     *     span.recordException(error);
-     *   } finally {
-     *     span.end(); // Always end the span
-     *   }
+     * function refresh(tracer: IOTelTracer, run: () => void) {
+     *     const span = tracer.startSpan("refresh");
+     *     try {
+     *         run();
+     *     } finally {
+     *         if (span) {
+     *             span.end();
+     *         }
+     *     }
      * }
      * ```
      */
     startSpan(name: string, options?: IOTelSpanOptions): IReadableSpan | null;
 
     /**
-     * Creates and starts a new span, sets it as the active span in the current context,
-     * and executes a provided function within this context.
-     *
-     * This method creates a span, makes it active during the execution of the provided
-     * function, and automatically ends the span when the function completes (or throws).
-     * This provides automatic span lifecycle management and context propagation.
-     *
-     * @param name - The name of the span, should be descriptive of the operation being traced
-     * @param options - Optional configuration for span creation (parent context, attributes, etc.)
-     * @param fn - The function to execute within the span's active context
-     *
-     * @returns The result of executing the provided function
-     *
-     * @remarks
-     * - The span is automatically ended when the function completes or throws an exception
-     * - The span becomes the active parent for any spans created within the function
-     * - If the function throws an error, the span status is automatically set to ERROR
-     * - This is the recommended method for most tracing scenarios due to automatic lifecycle management
-     * - Multiple overloads available for different parameter combinations
-     *
-     * @example
-     * ```typescript
-     * // Synchronous operation with just name and function
-     * const result = tracer.startActiveSpan('user-service', (span) => {
-     *   span.setAttribute('operation', 'get-user-details');
-     *   return { user: getUserData(), timestamp: new Date().toISOString() };
-     * });
-     *
-     * // With options
-     * const result2 = tracer.startActiveSpan('database-query',
-     *   { attributes: { 'db.table': 'users' } },
-     *   (span) => {
-     *     span.setAttribute('db.operation', 'SELECT');
-     *     return database.getUser('123');
-     *   }
-     * );
-     *
-     * // With full context control
-     * const result3 = tracer.startActiveSpan('external-api',
-     *   { attributes: { 'service.name': 'payment-api' } },
-     *   currentContext,
-     *   async (span) => {
-     *     try {
-     *       const response = await fetch('/api/payment');
-     *       span.setAttributes({
-     *         'http.status_code': response.status,
-     *         'operation.success': response.ok
-     *       });
-     *       return response.json();
-     *     } catch (error) {
-     *       span.setAttribute('error.type', error.constructor.name);
-     *       throw error; // Error automatically recorded
-     *     }
-     *   }
-     * );
-     * ```
+     * Runs a callback with a new active span. The SDK ends the span when the callback returns, throws,
+     * or its returned promise settles. Do not end the span manually.
+     * @param name - Operation name for the span.
+     * @param fn - Work to run even when no span can be created. Check the span before using it.
+     * @returns The callback result, including a promise if the callback is asynchronous.
      */
     startActiveSpan<F extends (span: IReadableSpan) => unknown>(name: string, fn: F): ReturnType<F>;
+    /**
+     * Runs a callback with a configured active span and ends the span automatically when the work completes.
+     * @param name - Operation name for the span.
+     * @param options - Initial attributes, span kind and timing options.
+     * @param fn - Work to run even when no span can be created. Check the span before using it.
+     * @returns The callback result, including a promise if the callback is asynchronous.
+     */
     startActiveSpan<F extends (span: IReadableSpan) => unknown>(name: string, options: IOTelSpanOptions,fn: F ): ReturnType<F>;
   }

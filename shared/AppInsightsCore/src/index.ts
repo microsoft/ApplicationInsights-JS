@@ -371,8 +371,11 @@ export {
 } from "./utils/Offline";
 
 // Plugin identifiers
+/** Key for locating the context enrichment plugin or configuring it in `extensionConfig`. */
 export const PropertiesPluginIdentifier = "AppInsightsPropertiesPlugin";
+/** Key for locating the Application Insights sender or configuring it in `extensionConfig`. */
 export const BreezeChannelIdentifier = "AppInsightsChannelPlugin";
+/** Key for locating the analytics plugin or configuring it in `extensionConfig`. */
 export const AnalyticsPluginIdentifier = "ApplicationInsightsAnalytics";
 
 // ==========================================================================

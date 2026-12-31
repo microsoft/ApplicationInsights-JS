@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** Local feature preference used together with remote configuration to decide whether a feature runs. */
 export const enum FeatureOptInMode {
     /**
      * not set, completely depends on cdn cfg
@@ -16,6 +17,7 @@ export const enum FeatureOptInMode {
     enable = 3
 }
 
+/** Remote configuration modes that determine whether a feature is enabled or disabled by the CDN. */
 export const enum CdnFeatureMode {
     /**
      * not set, user defined/config defaults value will be used

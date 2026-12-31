@@ -47,6 +47,12 @@ function _getCache(data: IDataCache, target: Node) {
     return theCache;
 }
 
+/**
+ * Builds a normalized namespace that distinguishes registrations across calls and SDK instances.
+ * @param name - Prefix describing the owner of the registration.
+ * @param includeVersion - Append the SDK version to the generated namespace. Defaults to `false`.
+ * @returns A unique name suitable for grouping event handlers.
+ */
 export function createUniqueNamespace(name: string, includeVersion: boolean = false): string {
     return normalizeJsName(name + (_dataUid++) + (includeVersion ? "." + version : STR_EMPTY) + instanceName);
 }

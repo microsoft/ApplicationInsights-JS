@@ -70,12 +70,18 @@ const defaultOfflineChannelConfig: IConfigDefaults<IOfflineChannelConfiguration>
 //TODO: add tests for sharedAnanlytics
 
 
+/** Channel that buffers telemetry during network outages and replays stored batches after connectivity returns. */
 export class OfflineChannel extends BaseTelemetryPlugin implements IChannelControls {
+    /** Key used to look up the offline channel and its `extensionConfig` settings. */
     public identifier = DefaultOfflineIdentifier;
+    /** Runs before the online sender so the channel can store items when offline. */
     public priority = 1000; // before channel (post = 1011 and sender = 1001, teechannel = 999, localstorage:  1009)
+    /** SDK build version reported by this plugin. */
     public version = version;
+    /** Identifier associated with this offline channel instance. */
     public id: string;
 
+    /** Creates an offline channel to register before the online transmission channel. */
     constructor() {
         super();
         dynamicProto(OfflineChannel, this, (_self, _base) => {
@@ -783,6 +789,7 @@ export class OfflineChannel extends BaseTelemetryPlugin implements IChannelContr
      * @param coreConfig - The core configuration.
      * @param core       - The AppInsights core.
      * @param extensions - An array of all the plugins being used.
+     * @param pluginChain - Chain used to locate the next plugin during processing.
      */
     public initialize(coreConfig: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?: ITelemetryPluginChain): void {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
@@ -790,10 +797,10 @@ export class OfflineChannel extends BaseTelemetryPlugin implements IChannelContr
 
     /**
      * Process an event to add it to the local storage and then pass it to the next plugin.
-     * @param event - The event that needs to be stored.
      * @param itemCtx - This is the context for the current request, ITelemetryPlugin instances
      * can optionally use this to access the current core instance or define / pass additional information
      * to later plugins (vs appending items to the telemetry item)
+     * @param evt - Telemetry item to store while offline or pass to the online channel.
      */
     public processTelemetry(evt: ITelemetryItem, itemCtx?: IProcessTelemetryContext): void {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
@@ -827,7 +834,10 @@ export class OfflineChannel extends BaseTelemetryPlugin implements IChannelContr
     }
 
     /**
-     *No op
+     * Drains the in-memory queue using the unload path unless the channel is paused. This does not replay stored batches.
+     * @param sync - Reserved for channel compatibility. This implementation uses the unload path.
+     * @param callBack - Reserved for compatibility and not invoked by this channel.
+     * @param sendReason - Reserved for compatibility with the channel flush contract.
      */
     public flush(sync: boolean, callBack?: (flushComplete?: boolean) => void, sendReason?: SendRequestReason): boolean | void | IPromise<boolean> {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging

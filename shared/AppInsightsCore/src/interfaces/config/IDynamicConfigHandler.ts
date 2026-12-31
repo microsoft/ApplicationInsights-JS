@@ -31,7 +31,9 @@ export interface IDynamicConfigHandler<T = IConfiguration> {
     notify: () => void;
 
     /**
-     * Watch and track changes for accesses to the current config anb
+     * Runs a callback immediately and again when any configuration field read by that callback changes.
+     * @param configHandler - Callback that reads the dynamic settings to watch.
+     * @returns A handle for removing the watcher.
      */
     watch: (configHandler: WatcherFunction<T>) => IWatcherHandler<T>;
 
@@ -39,6 +41,9 @@ export interface IDynamicConfigHandler<T = IConfiguration> {
      * Set the value against the provided config/name with the value, the property
      * will be converted to be dynamic (if not already) as long as the provided config
      * is already a tracked dynamic object.
+     * @param theConfig - Tracked configuration object to update.
+     * @param name - Property name on the target.
+     * @param value - New value to assign.
      * @throws TypeError if the provided config is not a monitored dynamic config
      */
     set: <C, V>(theConfig: C, name: string, value: V) => V;

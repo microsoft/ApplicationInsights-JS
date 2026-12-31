@@ -35,11 +35,9 @@ export function _getPluginState(plugin: IPlugin): IPluginState {
 }
 
 /**
- * Initialize the queue of plugins
- * @param plugins - The array of plugins to initialize and setting of the next plugin
- * @param config - The current config for the instance
- * @param core - THe current core instance
- * @param extensions - The extensions
+ * Initializes the plugins in the current processing chain and connects them in execution order.
+ * @param extensions - Plugins registered with this SDK instance.
+ * @param processContext - Processing context providing the plugin chain, current configuration and core.
  */
 export function initializePlugins(processContext: IProcessTelemetryContext, extensions: IPlugin[]) {
 
@@ -95,6 +93,11 @@ export function initializePlugins(processContext: IProcessTelemetryContext, exte
     });
 }
 
+/**
+ * Sorts plugins in place, placing non-processing plugins first and ordering telemetry processors by increasing priority.
+ * @param plugins - Plugin list to reorder.
+ * @returns The same array after sorting.
+ */
 export function sortPlugins<T = IPlugin>(plugins: T[]) {
     // Sort by priority
     return plugins.sort((extA: any, extB: any) => {
@@ -144,6 +147,11 @@ export function unloadComponents(components: any | IUnloadableComponent[], unloa
     return _doUnload();
 }
 
+/**
+ * Checks for the trace context getter and setter methods without validating the current identifiers.
+ * @param obj - Candidate context.
+ * @returns Whether the object implements the distributed trace context accessors.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function isDistributedTraceContext(obj: any): obj is IDistributedTraceContext {
     return obj &&

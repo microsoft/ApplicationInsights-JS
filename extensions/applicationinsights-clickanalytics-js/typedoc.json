@@ -47,14 +47,14 @@
     "sidebarLinks": {
         "Changelog": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/RELEASES.md",
         "Examples": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/examples/README.md",
-        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/extensions/applicationinsights-clickanalytics-js"
+        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/extensions/applicationinsights-clickanalytics-js/README.md"
     },
     "navigationLinks": {
-        "GitHub": "https://github.com/Microsoft/ApplicationInsights-JS",
+        "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/extensions/applicationinsights-clickanalytics-js",
         "npm": "https://www.npmjs.com/package/@microsoft/applicationinsights-clickanalytics-js"
     },
     "visibilityFilters": {
-        "protected": false,
+        "protected": true,
         "private": false,
         "inherited": true,
         "external": true

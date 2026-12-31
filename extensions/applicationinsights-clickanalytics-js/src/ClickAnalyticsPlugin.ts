@@ -61,11 +61,16 @@ const defaultValues: IConfigDefaults<IClickAnalyticsConfiguration> = objDeepFree
     trackInputTypes: cfgDfString("BUTTON,CHECKBOX,RADIO,RESET,SUBMIT")
 });
 
+/** Captures page actions from browser interactions and from calls to `trackPageAction`. */
 export class ClickAnalyticsPlugin extends BaseTelemetryPlugin {
+    /** Key used to look up the click analytics plugin and its `extensionConfig` settings. */
     public identifier: string = "ClickAnalyticsPlugin";
+    /** Runs after the analytics plugin so page actions can use the initialized tracking APIs. */
     public priority: number = 181;
+    /** SDK build version reported by this plugin. */
     public static Version = "#version#";
 
+    /** Creates a click analytics plugin. Register it with the SDK to enable configured automatic capture. */
     constructor() {
         super();
 
@@ -170,18 +175,30 @@ export class ClickAnalyticsPlugin extends BaseTelemetryPlugin {
         });
     }
 
+    /**
+     * Sets up page action collection and attaches click handlers when automatic capture is enabled.
+     * @param config - SDK settings, including overrides for the click analytics plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?: ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Forwards the item to the next plugin in the telemetry pipeline.
+     * @param env - Item received by the click analytics plugin.
+     * @param itemCtx - Processing context used to continue the current chain.
+     */
     public processTelemetry(env: ITelemetryItem, itemCtx?: IProcessTelemetryContext): void {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
     /**
      * Logs a page action event.
-     * @param IPageActionTelemetry - The page action event to log.
      * @param customProperties - Additional data used to filter events and metrics. Defaults to empty.
+     * @param pageAction - Action name, target and interaction details to report.
      */
     public trackPageAction(pageAction?: IPageActionTelemetry, customProperties?: ICustomProperties) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

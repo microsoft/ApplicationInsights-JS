@@ -24,7 +24,9 @@ import { ITelemetryUnloadState } from "./ITelemetryUnloadState";
 import { ITraceHost, ITraceProvider } from "./ITraceProvider";
 import { ILegacyUnloadHook, IUnloadHook } from "./IUnloadHook";
 
+/** Handle for inspecting, enabling or removing a plugin found by the core. */
 export interface ILoadedPlugin<T extends IPlugin> {
+    /** Registered plugin instance controlled by this handle. */
     plugin: T;
 
     /**
@@ -39,12 +41,19 @@ export interface ILoadedPlugin<T extends IPlugin> {
      * Setting enabled to true will not necessarily cause the `isEnabled()` to also return true
      * as the plugin must also have been successfully initialized and not had it's `teardown` method called
      * (unless it's also been re-initialized)
+     * @param isEnabled - Whether this plugin should participate in processing.
      */
     setEnabled: (isEnabled: boolean) => void;
 
+    /**
+     * Removes the plugin from the pipeline and runs its teardown logic.
+     * @param isAsync - Whether teardown may complete asynchronously.
+     * @param removeCb - Receives the removal result when processing finishes.
+     */
     remove: (isAsync?: boolean, removeCb?: (removed?: boolean) => void) => void;
 }
 
+/** Core lifecycle, configuration and telemetry pipeline shared by SDK plugins and channels. */
 export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguration> extends IPerfManagerProvider, ITraceHost<CfgType> {
 
     /**
@@ -67,19 +76,24 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
      */
     isInitialized?: () => boolean;
 
-    /*
-    * Initialization queue. Contains functions to run when appInsights initializes
-    */
+    /**
+     * Configures the core and initializes its ordered plugin and channel chains. Do not call again while initialized or unloading.
+     * @param config - SDK settings, including the destination and any configured channels.
+     * @param extensions - Plugins to register in addition to those supplied in the configuration.
+     * @param logger - Optional replacement for the default diagnostic logger.
+     * @param notificationManager - Optional manager for delivery, discard and performance notifications.
+     * @throws If the instance is already initialized, is unloading or cannot initialize the configured pipeline.
+     */
     initialize(config: CfgType, extensions: IPlugin[], logger?: IDiagnosticLogger, notificationManager?: INotificationManager): void;
 
-    /*
-    * Get transmission channels for controlling transmission behavior
-    */
+    /** Returns a frozen snapshot of the primary channel list. The channel instances themselves remain live. */
     getChannels(): IChannelControls[];
 
-    /*
-    * Core track API
-    */
+    /**
+     * Passes a named telemetry item through the plugin pipeline, or queues it while initialization is pending.
+     * @param telemetryItem - Item to process. The SDK may populate missing context and destination fields in place.
+     * @throws If the item is null or its name is missing.
+     */
     track(telemetryItem: ITelemetryItem): void;
 
     /**
@@ -119,6 +133,11 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
      */
     addTelemetryInitializer(telemetryInitializer: TelemetryInitializerFunction): ITelemetryInitializerHandler;
 
+    /**
+     * Starts or restarts the timer that converts queued SDK diagnostics to telemetry.
+     * @param eventName - Optional name to use instead of the default diagnostic event name.
+     * @returns The timer handle for the polling operation.
+     */
     pollInternalLogs?(eventName?: string): ITimerHandler;
 
     /**
@@ -129,14 +148,12 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
     getSdkStats?(internalSdkStatsConfig: IInternalSdkStatsState): IInternalSdkStats;
 
     /**
-     * Set the stats beat manager instance which will be used to create the stats beat instances
-     * using the provided configuration. This is used to provide greater control over the stats beat
-     * instance creation and management.
-     * @param statsMgrCfg - The configuration to use to create the stats beat instance.
-     * @returns The stats beat instance or null if not available
+     * Replaces the manager that creates and controls SDK statistics instances.
+     * @param statsMgrCfg - New manager, or `undefined` to remove the current manager.
      */
     setStatsMgr?(statsMgrCfg?: IStatsMgr): void;
 
+    /** Stops the diagnostic polling timer and processes any remaining log messages. */
     stopPollingInternalLogs?(): void;
 
     /**
@@ -165,7 +182,9 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
     unload(isAsync?: boolean, unloadComplete?: (unloadState: ITelemetryUnloadState) => void, cbTimeout?: number): void | IPromise<ITelemetryUnloadState>;
 
     /**
-     * Find and return the (first) plugin with the specified identifier if present
+     * Finds the first loaded plugin with the requested identifier.
+     * @param pluginIdentifier - Plugin `identifier` to match.
+     * @returns The plugin and its management handle, or `null` if no matching plugin is registered.
      */
     getPlugin<T extends IPlugin = IPlugin>(pluginIdentifier: string): ILoadedPlugin<T>;
   
@@ -182,8 +201,9 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
      * Update the configuration used and broadcast the changes to all loaded plugins, this does NOT support updating, adding or removing
      * any the plugins (extensions or channels). It will notify each plugin (if supported) that the configuration has changed but it will
      * not remove or add any new plugins, you need to call addPlugin or getPlugin(identifier).remove();
-     * @param newConfig - The new configuration is apply
+     * @param newConfig - Settings to apply to this instance.
      * @param mergeExisting - Should the new configuration merge with the existing or just replace it. Default is to merge.
+     * @since 3.0.0
      */
     updateCfg(newConfig: CfgType, mergeExisting?: boolean): void;
 
@@ -205,13 +225,12 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
     addUnloadHook(hooks: IUnloadHook | IUnloadHook[] | Iterator<IUnloadHook> | ILegacyUnloadHook | ILegacyUnloadHook[] | Iterator<ILegacyUnloadHook>): void;
 
     /**
-     * Flush and send any batched / cached data immediately
-     * @param async - send data asynchronously when true (defaults to true)
-     * @param callBack - if specified, notify caller when send is complete, the channel should return true to indicate to the caller that it will be called.
-     * If the caller doesn't return true the caller should assume that it may never be called.
-     * @param sendReason - specify the reason that you are calling "flush" defaults to ManualFlush (1) if not specified
-     * @param cbTimeout - An optional timeout to wait for any flush operations to complete before proceeding with the unload. Defaults to 5 seconds.
-     * @returns - true if the callback will be return after the flush is complete otherwise the caller should assume that any provided callback will never be called
+     * Requests a flush from each channel. Completion does not guarantee that ingestion accepted the data.
+     * @param isAsync - Whether channels may send asynchronously.
+     * @param callBack - Called when the core finishes waiting for channel callbacks.
+     * @param sendReason - Reason to report to the channels, such as a manual flush.
+     * @param cbTimeout - Fallback wait in milliseconds for an asynchronous channel that does not promise a callback. Defaults to 5,000.
+     * @returns `true` if the implementation accepts responsibility for invoking the callback, otherwise no guarantee.
      */
     flush(isAsync?: boolean, callBack?: (flushComplete?: boolean) => void, sendReason?: SendRequestReason, cbTimeout?: number): boolean | void;
 
@@ -225,9 +244,10 @@ export interface IAppInsightsCore<CfgType extends IConfiguration = IConfiguratio
     setTraceProvider(provider: ICachedValue<ITraceProvider>): void;
 
     /**
-     * Watches and tracks changes for accesses to the current config, and if the accessed config changes the
-     * handler will be recalled.
-     * @returns A watcher handler instance that can be used to remove itself when being unloaded
+     * Runs the handler once initialized and again when a configuration property read by the handler changes.
+     * @param handler - Callback that reads the dynamic settings to observe.
+     * @returns A hook whose `rm()` method stops future notifications.
+     * @since 3.0.0
      */
     onCfgChange(handler: WatcherFunction<CfgType>): IUnloadHook;
 

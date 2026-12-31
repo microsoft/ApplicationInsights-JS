@@ -7,9 +7,12 @@ import { OpenTelemetryError, OpenTelemetryErrorConstructor, getOpenTelemetryErro
 
 let otelInvalidAttributeErrorType: OTelInvalidAttributeErrorConstructor;
 
+/** Validation error that identifies the rejected span attribute and its value. */
 export interface OTelInvalidAttributeError extends OpenTelemetryError {
+    /** Name of the attribute that failed validation. */
     readonly attribName: string;
 
+    /** Original value rejected by the attribute validator. */
     readonly value: any;
 }
 
@@ -20,6 +23,13 @@ interface OTelInvalidAttributeErrorConstructor extends OpenTelemetryErrorConstru
     (message?: string, attribName?: string, value?: any): OTelInvalidAttributeError;
 }
 
+/**
+ * Reports an invalid span attribute by throwing an error with the rejected input.
+ * @param message - Explanation of the validation failure.
+ * @param attribName - Rejected attribute key.
+ * @param value - Rejected attribute value.
+ * @throws An `OTelInvalidAttributeError` containing the key and value.
+ */
 export function throwOTelInvalidAttributeError(message: string, attribName: string, value: any): void {
     if (!otelInvalidAttributeErrorType) {
         otelInvalidAttributeErrorType = createCustomError<OTelInvalidAttributeErrorConstructor>("OTelInvalidAttributeError", function (self, args) {

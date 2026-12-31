@@ -44,14 +44,18 @@ interface IDelayedEvent {
     item: ITelemetryItem;
 }
 
+/** Enriches telemetry with operating system information when enabled and supported by the browser. */
 export class OsPlugin extends BaseTelemetryPlugin {
+    /** Key used to look up the operating system plugin and its `extensionConfig` settings. */
     public identifier = "OsPlugin";
+    /** Runs after analytics so the plugin can honor the SDK storage settings. */
     public priority = 195;              // Note: we want this to run after the AnalyticsPlugin so that it correctly sets whether we are allowed to use session storage
+    /** SDK build version reported by this plugin. */
     public version = "#version#";
 
     /**
-     * @param enableByDefault - Whether an unset enabled option permits collection. Defaults to true for manual registration.
-     * AISKU passes false for automatic instances, which require an explicit opt-in even before config notifications run.
+     * Creates the operating system plugin.
+     * @param enableByDefault - Whether an unset `enabled` option permits collection. Defaults to `true` for manual registration.
      */
     constructor(enableByDefault: boolean = true) {
         super();
@@ -359,6 +363,12 @@ export class OsPlugin extends BaseTelemetryPlugin {
             };
         });
     }
+    /**
+     * Reads collection settings and prepares operating system enrichment.
+     * @param config - SDK settings, including overrides for the operating system plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[]) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }

@@ -22,6 +22,14 @@ import {
 import { setProtoTypeName, updateProtoTypeName } from "../../../utils/HelperFuncs";
 import { addAttributes, createAttributeContainer } from "../../attribute/attributeContainer";
 
+/**
+ * Creates a readable span from an existing trace context. The caller is responsible for ending it.
+ * @param spanCtx - Trace identity, initial attributes, timing and lifecycle callbacks.
+ * @param orgName - Initial operation name.
+ * @param kind - Relationship of this operation to its caller or remote peer.
+ * @returns The span with its configured recording behavior.
+ * @since 3.4.0
+ */
 export function createSpan(spanCtx: IOTelSpanCtx, orgName: string, kind: OTelSpanKind): IReadableSpan {
     let otelCfg = spanCtx.api.cfg;
     let perfStartTime: number = perfNow();

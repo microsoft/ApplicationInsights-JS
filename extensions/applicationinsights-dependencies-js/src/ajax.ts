@@ -292,6 +292,7 @@ function _processDependencyListeners(listeners: _IInternalDependencyHandler<Depe
     return result;
 }
 
+/** Per-instance tracking records attached to an instrumented XMLHttpRequest. */
 export interface XMLHttpRequestData {
     /**
      * The "Shared" XHR headers, avoids causing multiple instances
@@ -304,12 +305,15 @@ export interface XMLHttpRequestData {
     i: { [key: string]: IAjaxRecordInternal };
 }
 
+/** XMLHttpRequest extended with SDK state for correlating the request and response. */
 export interface XMLHttpRequestInstrumented extends XMLHttpRequest {
+    /** SDK tracking data retained on the request until dependency collection completes. */
     _ajaxData: XMLHttpRequestData;
 }
 
 const BLOB_CORE = "*.blob.core.";
 
+/** Default domain patterns excluded from outgoing dependency correlation headers. */
 export const DfltAjaxCorrelationHeaderExDomains = objFreeze([
     BLOB_CORE + "windows.net",
     BLOB_CORE + "chinacloudapi.cn",
@@ -322,10 +326,11 @@ const _internalExcludeEndpoints = [
     /https:\/\/[^\/]*(\.pipe\.aria|aria\.pipe|events\.data|collector\.azure)\.[^\/]+\/(OneCollector\/1|Collector\/3)\.0/i
 ];
 
+/** Manual dependency tracking and callbacks for observing or modifying automatic dependency collection. */
 export interface IDependenciesPlugin extends IDependencyListenerContainer {
     /**
      * Logs dependency call
-     * @param dependencyData - dependency data object
+     * @param dependency - Dependency identifiers, timing and outcome to report.
      */
     trackDependencyData(dependency: IDependencyTelemetry): void;
 }
@@ -501,7 +506,16 @@ export interface IAjaxRecordInternal extends IAjaxRecordData {
     getPartAProps(): { [key: string]: any };
 }
 
+/** Instrumentation hooks required to track outgoing browser dependencies and correlate requests. */
 export interface IInstrumentationRequirements extends IDependenciesPlugin {
+    /**
+     * Runs dependency listeners and adds the configured trace headers if the request passes correlation checks.
+     * @param ajaxData - Record containing the request URL and trace identifiers.
+     * @param input - Fetch request or URL, omitted for XMLHttpRequest.
+     * @param init - Fetch options whose headers may be updated.
+     * @param xhr - XMLHttpRequest to update directly instead of fetch options.
+     * @returns The supplied XMLHttpRequest or the resulting fetch options.
+     */
     includeCorrelationHeaders: (ajaxData: IAjaxRecordData, input?: Request | string, init?: RequestInit, xhr?: XMLHttpRequestInstrumented) => any;
 }
 
@@ -543,13 +557,17 @@ const _defaultConfig: IConfigDefaults<ICorrelationConfig> = objFreeze({
     addIntEndpoints: true
 });
 
+/** Tracks outgoing XMLHttpRequest and fetch calls and adds trace headers to eligible requests. */
 export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlugin {
 
+    /** Key used to look up the dependency plugin and its `extensionConfig` settings. */
     public static identifier: string = "AjaxDependencyPlugin";
 
     public identifier: string = AjaxMonitor.identifier;
+    /** Runs after context enrichment and before analytics and transmission. */
     priority: number = 120;
 
+    /** Creates a dependency plugin. Register it with the core to install the enabled XMLHttpRequest and fetch hooks. */
     constructor() {
         super();
         let _fetchInitialized: boolean;      // fetch monitoring initialized
@@ -1619,17 +1637,30 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
         });
     }
 
+    /**
+     * Initialize plugin loaded by SDK
+     * @param config - SDK configuration controlling automatic fetch and XMLHttpRequest tracking.
+     * @param core - Core receiving dependency telemetry.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next telemetry processor.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Forwards the item to the next plugin in the telemetry pipeline.
+     * @param item - Item received by the dependency plugin.
+     * @param itemCtx - Processing context used to continue the current chain.
+     */
     public processTelemetry(item: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         this.processNext(item, itemCtx);
     }
 
     /**
      * Logs dependency call
-     * @param dependencyData - dependency data object
+     * @param dependency - Dependency identifiers, duration and outcome.
+     * @param properties - Additional dimensions for the dependency.
      */
     public trackDependencyData(dependency: IDependencyTelemetry, properties?: { [key: string]: any }) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
@@ -1642,6 +1673,14 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
 
+    /**
+     * Runs dependency listeners and adds the configured trace headers if the request passes correlation checks.
+     * @param ajaxData - Record containing the request URL and trace identifiers.
+     * @param input - Fetch request or URL, omitted for XMLHttpRequest.
+     * @param init - Fetch options whose headers may be updated.
+     * @param xhr - XMLHttpRequest to update directly instead of fetch options.
+     * @returns The supplied XMLHttpRequest or the resulting fetch options.
+     */
     public includeCorrelationHeaders(ajaxData: IAjaxRecordData, input?: Request | string, init?: RequestInit, xhr?: XMLHttpRequestInstrumented): any {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -1673,7 +1712,9 @@ export class AjaxMonitor extends BaseTelemetryPlugin implements IAjaxMonitorPlug
      * Protected function to allow sub classes the chance to add additional properties to the dependency event
      * before it's sent. This function calls track, so sub-classes must call this function after they have
      * populated their properties.
-     * @param dependencyData - dependency data object
+     * @param dependency - Dependency to submit after enrichment.
+     * @param properties - Additional dimensions associated with the request.
+     * @param systemProperties - Context extensions to attach to the item.
      */
     protected trackDependencyDataInternal(dependency: IDependencyTelemetry, properties?: { [key: string]: any }, systemProperties?: { [key: string]: any }) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

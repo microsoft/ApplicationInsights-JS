@@ -3,6 +3,7 @@
 
 import { createValueMap } from "../enums/EnumHelperFuncs";
 
+/** Header names and correlation keys used to propagate request and trace context. */
 export interface IRequestHeaders {
     /**
      * Request-Context header
@@ -46,9 +47,11 @@ export interface IRequestHeaders {
      */
     sdkContextHeaderAppIdRequest: string,
 
+    /** Lowercase `Request-Context` header name for case-insensitive response header lookup. */
     requestContextHeaderLowerCase: string
 }
 
+/** Header names and correlation keys used to propagate request and trace context. */
 export const enum eRequestHeaders {
     requestContextHeader = 0,
     requestContextTargetKey = 1,
@@ -61,6 +64,7 @@ export const enum eRequestHeaders {
     requestContextHeaderLowerCase = 8
 }
 
+/** Header names and correlation keys used to propagate request and trace context. */
 export const RequestHeaders = (/* @__PURE__ */ createValueMap<typeof eRequestHeaders, IRequestHeaders & {
     // Defined the enum lookups
     [eRequestHeaders.requestContextHeader]: "Request-Context",

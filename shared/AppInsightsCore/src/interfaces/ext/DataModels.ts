@@ -168,8 +168,13 @@ export interface IPropertyStorageOverride {
     getProperty: (key: string) => string;
 }
 
+/**
+ * Transforms a field using its path and classification. Return `null` to exclude it from the event.
+ * @param details - Field name, path, type and event property to sanitize.
+ */
 export type FieldValueSanitizerFunc = (details: IFieldSanitizerDetails) => IEventProperty | null;
 
+/** Scalar, object and array values accepted by 1DS field sanitization. */
 export type FieldValueSanitizerTypes = string | number | boolean | object | string[] | number[] | boolean[] | IEventProperty;
 
 /**
@@ -237,21 +242,25 @@ export interface IFieldValueSanitizerProvider {
 export interface IValueSanitizer {
     /**
      * Add a value sanitizer as a fallback sanitizer if this sanitizer can't handle the path/name.
+     * @param sanitizer - Fallback to try for fields not handled by this sanitizer.
      */
     addSanitizer: (sanitizer: IValueSanitizer) => void;
 
     /**
      * Adds a field sanitizer to the evaluation list
+     * @param fieldSanitizer - Provider that selects a sanitizer by field path and name.
      */
     addFieldSanitizer: (fieldSanitizer: IFieldValueSanitizerProvider) => void;
 
     /**
      * Removes the value sanitizer as a fallback sanitizer if this sanitizer can't handle the path/name if present.
+     * @param theSanitizer - Previously registered fallback sanitizer to remove.
      */
     rmSanitizer: (theSanitizer: IValueSanitizer) => void;
 
     /**
      * Removes the field sanitizer to the evaluation list if present
+     * @param theFieldSanitizer - Previously registered field provider to remove.
      */
     rmFieldSanitizer: (theFieldSanitizer: IFieldValueSanitizerProvider) => void;
 

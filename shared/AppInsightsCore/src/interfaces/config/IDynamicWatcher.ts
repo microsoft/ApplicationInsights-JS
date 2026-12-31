@@ -6,6 +6,7 @@ import { IUnloadHook } from "../ai/IUnloadHook";
 import { IConfigDefaults } from "./IConfigDefaults";
 import { IDynamicPropertyHandler } from "./IDynamicPropertyHandler";
 
+/** Current configuration and helper operations available while a configuration watcher is running. */
 export interface IWatchDetails<T = IConfiguration> {
     /**
      * The current config object
@@ -16,6 +17,9 @@ export interface IWatchDetails<T = IConfiguration> {
      * Set the value against the provided config/name with the value, the property
      * will be converted to be dynamic (if not already) as long as the provided config
      * is already a tracked dynamic object.
+     * @param theConfig - Tracked configuration object to update.
+     * @param name - Property name on the target.
+     * @param value - New value to assign.
      * @throws TypeError if the provided config is not a monitored dynamic config
      */
     set: <C, V>(theConfig: C, name: string, value: V) => V;
@@ -30,6 +34,8 @@ export interface IWatchDetails<T = IConfiguration> {
     /**
      * Set this named property of the target as referenced, which will cause any object or array instance
      * to be updated in-place rather than being entirely replaced. All other values will continue to be replaced.
+     * @param target - Dynamic object containing the property.
+     * @param name - Property name on the target.
      * @returns The referenced properties current value
      */
     ref: <C, V = any>(target: C, name: string) => V;
@@ -39,11 +45,17 @@ export interface IWatchDetails<T = IConfiguration> {
      * ever being changed for the target instance.
      * This does NOT freeze or seal the instance, it just stops the direct re-assignment of the named property,
      * if the value is a non-primitive (ie. an object or array) it's properties will still be mutable.
+     * @param target - Dynamic object containing the property.
+     * @param name - Property name on the target.
      * @returns The referenced properties current value
      */
     rdOnly: <C, V = any>(target: C, name: string) => V;
 }
 
+/**
+ * Reads dynamic settings through the supplied details. Reading a property registers a dependency for later updates.
+ * @param details - Current configuration and helpers for controlling dynamic properties.
+ */
 export type WatcherFunction<T = IConfiguration> = (details: IWatchDetails<T>) => void;
 
 /**
@@ -69,7 +81,9 @@ export interface _IDynamicDetail<T = IConfiguration> extends IDynamicPropertyHan
     clr: (handler: IWatcherHandler<T>) => void;
 }
 
+/** Registration for a dynamic configuration watcher. Call `rm()` to stop observing changes. */
 export interface IWatcherHandler<T = IConfiguration> extends IUnloadHook {
+    /** Callback invoked when a watched configuration value changes. */
     fn: WatcherFunction<T>;
     rm: () => void;
 }

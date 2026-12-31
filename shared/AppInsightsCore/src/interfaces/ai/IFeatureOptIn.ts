@@ -3,6 +3,7 @@
 
 import { FeatureOptInMode } from "../../enums/ai/FeatureOptInEnums";
 
+/** Opt-in mode and configuration overrides for a single feature. */
 export interface IFeatureOptInDetails {
     /**
      * sets feature opt-in mode
@@ -10,16 +11,14 @@ export interface IFeatureOptInDetails {
      */
     mode?: FeatureOptInMode;
     /**
-     * Identifies configuration override values when given feature is enabled
-     * NOTE: should use flat string for fields, for example, if you want to set value for extensionConfig.Ananlytics.disableAjaxTrackig in configurations,
-     * you should use "extensionConfig.Ananlytics.disableAjaxTrackig" as field name: \{["extensionConfig.Analytics.disableAjaxTrackig"]:1\}
+     * Overrides applied when the feature is enabled. Use dotted paths for nested settings,
+     * for example `{ "extensionConfig.AjaxDependencyPlugin.disableAjaxTracking": false }`.
      * @default undefined
      */
     onCfg?: {[field: string]: any};
     /**
-     * Identifies configuration override values when given feature is disabled
-     * NOTE: should use flat string for fields, for example, if you want to set value for extensionConfig.Ananlytics.disableAjaxTrackig in configurations,
-     * you should use "extensionConfig.Ananlytics.disableAjaxTrackig" as field name: \{["extensionConfig.Analytics.disableAjaxTrackig"]:1\}
+     * Overrides applied when the feature is disabled. Use dotted paths for nested settings,
+     * for example `{ "extensionConfig.AjaxDependencyPlugin.disableAjaxTracking": true }`.
      * @default undefined
      */
     offCfg?: {[field: string]: any};
@@ -30,4 +29,5 @@ export interface IFeatureOptInDetails {
     blockCdnCfg?: boolean;
 }
 
+/** Feature settings indexed by the names used by the SDK and remote configuration. */
 export interface IFeatureOptIn {[feature: string]: IFeatureOptInDetails}

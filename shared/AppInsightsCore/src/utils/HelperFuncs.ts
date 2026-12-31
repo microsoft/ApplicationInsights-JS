@@ -27,11 +27,21 @@ let _ProtoNameTag: ICachedValue<symbol>;
 
 export let _getObjProto = Object[strGetPrototypeOf];
 
+/**
+ * Checks specifically for a defined value. Unlike a truthiness check, this accepts `null`, zero and `false`.
+ * @param value - Input to test.
+ * @returns `false` only for `undefined`.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function isNotUndefined<T>(value: T): value is T {
     return !isUndefined(value);
 }
 
+/**
+ * Narrows a value by excluding both `null` and `undefined`. Other falsy values are retained.
+ * @param value - Input to test.
+ * @returns Whether the input has a non-null, defined value.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function isNotNullOrUndefined<T>(value: T): value is T {
     return !isNullOrUndefined(value);
@@ -79,6 +89,7 @@ export function strContains(value: string, search: string): boolean {
 
 /**
  * Convert a date to I.S.O. format in IE8
+ * @param date - Date to format in UTC.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function toISOString(date: Date) {
@@ -89,6 +100,7 @@ export const deepFreeze: <T>(obj: T) => T = objDeepFreeze;
 
 /**
  * Returns the name of object if it's an Error. Otherwise, returns empty string.
+ * @param object - Value to inspect for an error name.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function getExceptionName(object: any): string {
@@ -379,16 +391,26 @@ export function optimizeObject<T>(theObject: T): T {
 }
 
 /**
- * Pass in the objects to merge as arguments, this will only "merge" (extend) properties that are owned by the object.
- * It will NOT merge inherited or non-enumerable properties.
- * @param obj1 - object to merge.  Set this argument to 'true' for a deep extend.
- * @param obj2 - object to merge.
- * @param obj3 - object to merge.
- * @param obj4 - object to merge.
- * @param obj5 - object to merge.
- * @returns The extended first object.
+ * Copies own enumerable properties into a target, optionally merging nested arrays and plain objects.
+ * @param deepExtend - Set to `true` for a recursive merge.
+ * @param obj2 - Target to update.
+ * @param obj3 - First source of properties.
+ * @param obj4 - Additional source applied after `obj3`.
+ * @param obj5 - Additional source applied after `obj4`.
+ * @param obj6 - Final source of properties.
+ * @returns The updated target.
  */
 export function objExtend<T2, T3, T4, T5, T6>(deepExtend?: boolean, obj2?: T2, obj3?: T3, obj4?: T4, obj5?: T5, obj6?: T6): T2 & T3 & T4 & T5 & T6
+/**
+ * Copies own enumerable properties into the target in argument order without recursively merging nested values.
+ * @param obj1 - Target to update.
+ * @param obj2 - First source of properties.
+ * @param obj3 - Additional source applied after `obj2`.
+ * @param obj4 - Additional source applied after `obj3`.
+ * @param obj5 - Additional source applied after `obj4`.
+ * @param obj6 - Final source of properties.
+ * @returns The updated target.
+ */
 export function objExtend<T1, T2, T3, T4, T5, T6>(obj1?: T1, obj2?: T2, obj3?: T3, obj4?: T4, obj5?: T5, obj6?: T6): T1 & T2 & T3 & T4 & T5 & T6
 export function objExtend<T1, T2, T3, T4, T5, T6>(obj1?: T1 | any, obj2?: T2, obj3?: T3, obj4?: T4, obj5?: T5, obj6?: T6): T1 & T2 & T3 & T4 & T5 & T6 {
     // Variables
@@ -485,6 +507,11 @@ export function isFeatureEnabled<T extends IConfiguration = IConfiguration>(feat
     return sdkDefaultState;
 }
 
+/**
+ * Reads response text without propagating property access errors from the transport.
+ * @param xhr - XMLHttpRequest or legacy XDomainRequest to inspect.
+ * @returns Response text or `null` when the browser rejects access.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function getResponseText(xhr: XMLHttpRequest | IXDomainRequest) {
     try {
@@ -496,6 +523,12 @@ export function getResponseText(xhr: XMLHttpRequest | IXDomainRequest) {
     return null;
 }
 
+/**
+ * Formats an XDomainRequest failure for SDK diagnostics.
+ * @param xdr - Request whose response text should be included.
+ * @param message - Fallback text when no request is supplied.
+ * @returns The formatted diagnostic or fallback text.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function formatErrorMessageXdr(xdr: IXDomainRequest, message?: string): string {
     if (xdr) {
@@ -505,6 +538,12 @@ export function formatErrorMessageXdr(xdr: IXDomainRequest, message?: string): s
     return message;
 }
 
+/**
+ * Formats an XMLHttpRequest failure for SDK diagnostics.
+ * @param xhr - Request whose status and response should be included.
+ * @param message - Fallback text when no request is supplied.
+ * @returns The formatted diagnostic or fallback text.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function formatErrorMessageXhr(xhr: XMLHttpRequest, message?: string): string {
     if (xhr) {
@@ -514,6 +553,12 @@ export function formatErrorMessageXhr(xhr: XMLHttpRequest, message?: string): st
     return message;
 }
 
+/**
+ * Gives additional transports priority over an existing preference list.
+ * @param theTransports - Existing fallback order.
+ * @param newTransports - One transport or a list to try first.
+ * @returns The combined list in preference order, without removing duplicates.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function prependTransports(theTransports: TransportType[], newTransports: TransportType | TransportType[]) {
     if (newTransports) {
@@ -653,6 +698,12 @@ export function _getAllResponseHeaders(xhr: XMLHttpRequest, isOneDs?: boolean) {
     return theHeaders;
 }
 
+/**
+ * Converts a value by comparing its string representation to `true`, ignoring case.
+ * @param str - Value to convert.
+ * @param defaultValue - Fallback for `null` or `undefined`, defaulting to `false`.
+ * @returns The fallback for missing input or the result of the string comparison.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function stringToBoolOrDefault(str: any, defaultValue = false): boolean {
     if (str === undefined || str === null) {
@@ -664,6 +715,7 @@ export function stringToBoolOrDefault(str: any, defaultValue = false): boolean {
 
 /**
  * Convert ms to c# time span format
+ * @param totalms - Elapsed time in milliseconds to format.
  */
 /*#__NO_SIDE_EFFECTS__*/
 export function msToTimeSpan(totalms: number | string): string {
@@ -692,6 +744,12 @@ export function msToTimeSpan(totalms: number | string): string {
     return (days > 0 ? days + "." : STR_EMPTY) + hour + ":" + min + ":" + sec + "." + ms;
 }
 
+/**
+ * Finds a plugin by its SDK identifier.
+ * @param extensions - Plugins to search.
+ * @param identifier - Identifier to match.
+ * @returns The matching plugin or `null` when it is not present.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function getExtensionByName(extensions: IPlugin[], identifier: string): IPlugin | null {
     let extension: IPlugin = null;
@@ -705,6 +763,15 @@ export function getExtensionByName(extensions: IPlugin[], identifier: string): I
     return extension;
 }
 
+/**
+ * Recognizes the generic script error reported when the browser hides cross-origin error details.
+ * @param message - Browser error message or event.
+ * @param url - Source URL reported by the error handler.
+ * @param lineNumber - Reported source line.
+ * @param columnNumber - Reported column on that line.
+ * @param error - Original error or event, if exposed by the browser.
+ * @returns Whether the error matches the restricted script error form.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function isCrossOriginError(message: string|Event, url: string, lineNumber: number, columnNumber: number, error: Error | Event): boolean {
     return !error && isString(message) && (message === "Script error." || message === "Script error");

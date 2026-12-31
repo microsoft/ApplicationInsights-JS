@@ -14,9 +14,7 @@ export const enum eSeverityLevel {
     Critical = 4,
 }
 
-/**
- * Defines the level of severity for the event.
- */
+/** Severity levels for application traces and exceptions, distinct from SDK diagnostic logging levels. */
 export const SeverityLevel = (/* @__PURE__ */ createEnumStyle<typeof eSeverityLevel>({
     Verbose: eSeverityLevel.Verbose,
     Information: eSeverityLevel.Information,
@@ -25,4 +23,5 @@ export const SeverityLevel = (/* @__PURE__ */ createEnumStyle<typeof eSeverityLe
     Critical: eSeverityLevel.Critical
 }));
 
+/** A numeric code from `eSeverityLevel` or its equivalent number supplied by a JavaScript caller. */
 export type SeverityLevel = number | eSeverityLevel;

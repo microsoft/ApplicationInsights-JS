@@ -12,7 +12,9 @@ import { findMetaTag, findNamedServerTiming } from "./EnvUtils";
 const TRACE_PARENT_REGEX = /^([\da-f]{2})-([\da-f]{32})-([\da-f]{16})-([\da-f]{2})(-[^\s]{1,64})?$/i;
 const DEFAULT_VERSION = "00";
 const INVALID_VERSION = "ff";
+/** All-zero trace ID rejected by W3C trace context validation. */
 export const INVALID_TRACE_ID = "00000000000000000000000000000000";
+/** All-zero span ID rejected by W3C trace context validation. */
 export const INVALID_SPAN_ID = "0000000000000000";
 const SAMPLED_FLAG = 0x01;
 
@@ -214,11 +216,17 @@ export function findW3cTraceParent(selectIdx?: number): ITraceParent {
     return traceParent;
 }
 
+/** Script metadata collected for exception diagnostics when script reporting is enabled. */
 export interface scriptsInfo {
+    /** Source URL of the script loaded by the document. */
     url: string;
+    /** Cross-origin request mode specified by the script element. */
     crossOrigin?: string;
+    /** Whether the script element requests asynchronous execution. */
     async?: boolean;
+    /** Whether execution is deferred until document parsing finishes. */
     defer?: boolean;
+    /** Referrer policy specified for the script request. */
     referrerPolicy?: string;
 }
 

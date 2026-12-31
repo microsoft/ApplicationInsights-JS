@@ -1058,6 +1058,7 @@ function _createSnapshotContainer(otelCfg: IOTelConfig, name: string | undefined
  * @param otelCfg - The OpenTelemetry configuration to use for the snapshot container
  * @param source - The source attributes or container to create a snapshot view from
  * @param attribLimits - Optional attribute limits to apply to the snapshot container
+ * @param name - Optional diagnostic name for the snapshot.
  * @returns An IAttributeContainer instance that will preserves the attributes and values from the source attributes / container
  * at creation time. The snapshot container will be named "snapshot(xxxx)" where xxxx is the source container ID, or "snapshot(...)" for non-container sources.
  * @since 3.4.0

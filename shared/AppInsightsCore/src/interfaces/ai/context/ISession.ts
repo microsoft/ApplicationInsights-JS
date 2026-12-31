@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** Session identifier and acquisition and renewal timestamps used to group related activity. */
 export interface ISession {
     /**
      * The session ID.

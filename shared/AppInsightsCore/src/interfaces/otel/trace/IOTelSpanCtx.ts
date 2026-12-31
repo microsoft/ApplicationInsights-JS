@@ -33,10 +33,7 @@ export interface IOTelSpanCtx {
     //  */
     // context?: IOTelContext;
     
-    /*
-     * The current {@link IDistributedTraceContext} instance to associated with the span
-     * used to create the span.
-     */
+    /** Trace identifiers and flags assigned to this span, distinct from its parent context. */
     spanContext: IDistributedTraceContext;
 
     /**
@@ -44,20 +41,20 @@ export interface IOTelSpanCtx {
      */
     startTime?: OTelTimeInput;
 
+    /** Trace context of the parent span, absent for a root span. */
     parentSpanContext?: IDistributedTraceContext;
     
+    /** Initial attributes copied to the span when recording starts. */
     attributes?: IOTelAttributes;
 
     // links?: IOTelLink[];
 
+    /** Set to `false` to create a non-recording span. Trace suppression can also disable recording. */
     isRecording?: boolean;
 
     /**
-     * When the span ends this callback will be called to process the specified Span and end it
-     * @param span - The span to end
-     * @param endTime - The end time of the span
-     * @param duration - The duration of the span
-     * @returns
+     * Called after `end()` finalizes the end time and duration but before it marks the span as ended.
+     * @param span - During the callback, `span.ended` is `false` and `span.isRecording()` remains `true` for recording spans.
      */
     onEnd?: (span: IReadableSpan) => void;
 

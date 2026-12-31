@@ -4,6 +4,7 @@
 import { IConfiguration } from "@microsoft/applicationinsights-core-js";
 import { IDebugPluginStrings } from "../localization/Strings";
 
+/** Controls which SDK calls and events the debug plugin displays. */
 export interface IDebugPluginConfig extends IConfiguration{
 
   /**
@@ -12,6 +13,7 @@ export interface IDebugPluginConfig extends IConfiguration{
    */
   strings?: Partial<IDebugPluginStrings>;
   
+  /** Names of SDK methods to instrument for debugging. */
   trackers?: string[];
 
   /**

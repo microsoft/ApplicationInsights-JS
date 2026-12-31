@@ -46,14 +46,14 @@
     },
     "sidebarLinks": {
         "Changelog": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/RELEASES.md",
-        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/shared/1ds-core.js"
+        "Readme": "https://github.com/microsoft/ApplicationInsights-JS/blob/main/shared/1ds-core-js/README.md"
     },
     "navigationLinks": {
-        "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/shared/1ds-core.js",
+        "GitHub": "https://github.com/microsoft/ApplicationInsights-JS/tree/main/shared/1ds-core-js",
         "npm": "https://www.npmjs.com/package/@microsoft/1ds-core-js"
     },
     "visibilityFilters": {
-        "protected": false,
+        "protected": true,
         "private": false,
         "inherited": true,
         "external": true

@@ -10,13 +10,16 @@ import { dataSanitizeMeasurements, dataSanitizeProperties, dataSanitizeString } 
 import { EventDataType } from "./DataTypes";
 import { EventEnvelopeType } from "./EnvelopeTypes";
 
+/** Ingestion payload for a named application event and its custom dimensions and measurements. */
 export class Event implements IEventData, ISerializable {
     /**
+     * Envelope name template for a custom event. The sender substitutes the instrumentation key for `{0}`.
      * @deprecated Use the constant EventEnvelopeType instead.
      */
     public static envelopeType = EventEnvelopeType;
 
     /**
+     * Value of `baseType` identifying the payload for a custom event.
      * @deprecated Use the constant EventDataType instead.
      */
     public static dataType = EventDataType;
@@ -50,6 +53,10 @@ export class Event implements IEventData, ISerializable {
 
     /**
      * Constructs a new instance of the EventTelemetry object
+     * @param logger - Receives sanitization diagnostics.
+     * @param name - Name of the application event.
+     * @param properties - Custom dimensions for this occurrence.
+     * @param measurements - Numeric observations for this occurrence.
      */
     constructor(logger: IDiagnosticLogger, name: string, properties?: any, measurements?: any) {
         let _self = this;

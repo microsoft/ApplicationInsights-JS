@@ -4,8 +4,7 @@
 import { IDistributedTraceInit } from "../../ai/IDistributedTraceContext";
 
 /**
- * A SpanContext represents the portion of a {@link IOTelSpan} which must be
- * serialized and propagated along side of a {@link IOTelBaggage}.
+ * Trace and span identifiers, flags and trace state propagated across service boundaries for an {@link IOTelSpan}.
  */
 export interface IOTelSpanContext extends IDistributedTraceInit {
 

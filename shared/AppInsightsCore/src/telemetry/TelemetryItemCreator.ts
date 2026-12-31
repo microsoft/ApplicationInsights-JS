@@ -9,13 +9,15 @@ import { toISOString } from "../utils/HelperFuncs";
 import { dataSanitizeString } from "./ai/Common/DataSanitizer";
 
 /**
- * Create a telemetry item that the 1DS channel understands
- * @param item - domain specific properties; part B
- * @param baseType - telemetry item type. ie PageViewData
- * @param envelopeName - Name of the envelope, e.g., `Microsoft.ApplicationInsights.\<instrumentation key\>.PageView`.
- * @param customProperties - user defined custom properties; part C
- * @param systemProperties - system properties that are added to the context; part A
- * @returns ITelemetryItem that is sent to channel
+ * Wraps domain data in a timestamped item for the telemetry pipeline.
+ * @param item - Base data to retain by reference. Its `iKey`, if set, is moved to the resulting item.
+ * @param baseType - Schema name for the base data, such as `EventData`.
+ * @param envelopeName - Name to use for the telemetry envelope.
+ * @param logger - Diagnostic logger used while preparing the item.
+ * @param customProperties - Additional dimensions to copy to the item's `data` field.
+ * @param systemProperties - Context extensions to assign to the item.
+ * @returns The prepared item. The caller must submit it to the core.
+ * @throws If the item or base type is missing.
  */
 
 export function createTelemetryItem<T>(item: T,
@@ -61,15 +63,10 @@ export function createTelemetryItem<T>(item: T,
     return telemetryItem;
 }
 
+/** Compatibility entry point for constructing a telemetry item from its base data and context. */
 export class TelemetryItemCreator {
     /**
-     * Create a telemetry item that the 1DS channel understands
-     * @param item - domain specific properties; part B
-     * @param baseType - telemetry item type. ie PageViewData
-     * @param envelopeName - Name of the envelope (e.g., Microsoft.ApplicationInsights.[instrumentationKey].PageView).
-     * @param customProperties - user defined custom properties; part C
-     * @param systemProperties - system properties that are added to the context; part A
-     * @returns ITelemetryItem that is sent to channel
+     * Wraps domain data and optional context in a timestamped item without submitting it to the core.
      */
 
     public static create = createTelemetryItem;

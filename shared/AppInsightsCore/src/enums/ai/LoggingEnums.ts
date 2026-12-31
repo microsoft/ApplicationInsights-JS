@@ -4,6 +4,7 @@
 
 import { createEnumStyle } from "../EnumHelperFuncs";
 
+/** Diagnostic severity levels used to control console output and internal SDK telemetry. */
 export const enum eLoggingSeverity {
     /**
      * No Logging will be enabled
@@ -27,14 +28,17 @@ export const enum eLoggingSeverity {
     DEBUG = 3
 }
 
+/** Diagnostic severity levels used to control console output and internal SDK telemetry. */
 export const LoggingSeverity = (/* @__PURE__ */ createEnumStyle<typeof eLoggingSeverity>({
     DISABLED: eLoggingSeverity.DISABLED,
     CRITICAL: eLoggingSeverity.CRITICAL,
     WARNING: eLoggingSeverity.WARNING,
     DEBUG: eLoggingSeverity.DEBUG
 }));
+/** A numeric code from `eLoggingSeverity` or its equivalent number supplied by a JavaScript caller. */
 export type LoggingSeverity = number | eLoggingSeverity;
 
+/** Numeric identifiers used to classify and deduplicate SDK diagnostics. */
 export const enum _eInternalMessageId {
     BrowserDoesNotSupportLocalStorage = 0,
     BrowserCannotReadLocalStorage = 1,
@@ -139,4 +143,5 @@ export const enum _eInternalMessageId {
     MaxUnloadHookExceeded = 9948
 }
 
+/** Numeric identifiers used to classify and deduplicate SDK diagnostics. */
 export type _InternalMessageId = number | _eInternalMessageId;

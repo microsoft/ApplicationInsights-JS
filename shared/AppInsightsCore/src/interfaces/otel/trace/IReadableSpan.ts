@@ -30,10 +30,15 @@ export interface IReadableSpan extends IOTelSpan {
      */
     readonly kind: OTelSpanKind;
     readonly spanContext: () => IDistributedTraceContext;
+    /** Span ID of the immediate parent, if this span has a parent. */
     readonly parentSpanId?: string;
+    /** Trace context of the parent span, absent for a root span. */
     readonly parentSpanContext?: IDistributedTraceContext;
+    /** Start timestamp expressed as seconds since the Unix epoch and a nanosecond offset. */
     readonly startTime: IOTelHrTime;
+    /** End timestamp as seconds and nanoseconds, available after `end()` is called. */
     readonly endTime: IOTelHrTime;
+    /** Outcome recorded for the operation, separate from whether the span has ended. */
     readonly status: IOTelSpanStatus;
 
     /**
@@ -46,10 +51,13 @@ export interface IReadableSpan extends IOTelSpan {
     readonly attributes: IOTelAttributes;
     // readonly links: IOTelLink[];
     // readonly events: IOTelTimedEvent[];
+    /** Elapsed time as seconds and nanoseconds. Returns a zero duration until the span ends. */
     readonly duration: IOTelHrTime;
+    /** Whether `end()` has finalized this span and its timing information. */
     readonly ended: boolean;
     // readonly resource: IOTelResource;
     // readonly instrumentationScope: IOTelInstrumentationScope;
+    /** Number of attributes the span could not retain, for example because the attribute limit was reached. */
     readonly droppedAttributesCount: number;
     // readonly droppedEventsCount: number;
     // readonly droppedLinksCount: number;

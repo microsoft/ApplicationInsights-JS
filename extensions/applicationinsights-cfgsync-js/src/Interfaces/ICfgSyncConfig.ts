@@ -1,5 +1,6 @@
 import { IConfig, IConfiguration } from "@microsoft/applicationinsights-core-js";
 
+/** Options for the synchronization mode, event name, remote configuration and update interval. */
 export interface ICfgSyncConfig {
     /**
      * Identifies whether instance should receive or broadcast config changes
@@ -22,12 +23,15 @@ export interface ICfgSyncConfig {
      */
     blkCdnCfg?: boolean;
     /**
-     *  Overrides callback function to handle event details when changes are received via event listener.
+     * Overrides callback function to handle event details when changes are received via event listener.
+     * @param event - Incoming synchronization event carrying configuration details.
      * @default null
      */
     onCfgChangeReceive?: (event?: ICfgSyncEvent) => void;
     /**
      * Overrides sync() function to broadcast changes.
+     * @param config - Configuration to broadcast.
+     * @param customDetails - Additional application data for receivers.
      * @default null
      */
     overrideSyncFn?: (config?:IConfiguration & IConfig, customDetails?: any) => boolean;
@@ -59,6 +63,7 @@ export interface ICfgSyncConfig {
     enableAjax?: boolean;
 }
 
+/** Controls whether an instance broadcasts settings, receives them or disables synchronization. */
 export const enum ICfgSyncMode {
     /**
      * Instance will NOT receive config changes or broadcast changes
@@ -74,6 +79,7 @@ export const enum ICfgSyncMode {
     Receive = 2
 }
 
+/** Event details exchanged by configuration broadcasters and receivers. */
 export interface ICfgSyncEvent {
      /**
      * Identifies config changes are expected to send out to other instances.
@@ -85,6 +91,7 @@ export interface ICfgSyncEvent {
     customDetails?: any;
 }
 
+/** Map of configuration fields that incoming settings must not overwrite, including nested fields. */
 export type NonOverrideCfg<T = IConfiguration & IConfig> = {
     /**
      * Identifies config that should NOT be changed when the config is set to TRUE.
@@ -93,5 +100,17 @@ export type NonOverrideCfg<T = IConfiguration & IConfig> = {
      */
     [key in keyof T]?: boolean | NonOverrideCfg<T[key]> | undefined;
 }
+/**
+ * Reports an HTTP status, optional response text and automatic synchronization flag after a configuration request.
+ * @param status - HTTP status of the configuration request.
+ * @param response - Response body returned by the server.
+ * @param isAutoSync - Whether automatic synchronization initiated this request.
+ */
 export type OnCompleteCallback = (status: number, response?: string, isAutoSync?: boolean) => void;
+/**
+ * Custom GET transport that retrieves configuration from the supplied URL and reports completion through `oncomplete`.
+ * @param url - Configuration endpoint to request.
+ * @param oncomplete - Callback to invoke after the request succeeds or fails.
+ * @param isAutoSync - Whether this request is part of automatic synchronization.
+ */
 export type SendGetFunction = (url: string, oncomplete: OnCompleteCallback, isAutoSync?: boolean) => void;

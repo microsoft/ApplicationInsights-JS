@@ -3,14 +3,11 @@
 
 import { IPartC } from "./IPartC";
 
+/** Named application event with optional dimensions and numeric measurements. */
 export interface IEventTelemetry extends IPartC {
-    /**
-     * @description An event name string
-     */
+    /** Stable name of the action to group in analytics. Put per-occurrence values in properties instead. */
     name: string;
 
-    /**
-     * @description custom defined iKey
-     */
+    /** Instrumentation key override for this item. Omit it to use the SDK's configured destination. */
     iKey?: string;
 }

@@ -110,6 +110,9 @@ export class PostChannel extends BaseTelemetryPlugin implements IChannelControls
     public priority = 1011;
     public version = "#version#";
 
+    /**
+     * Creates a OneCollector channel. Register it with the core before tracking events so it can initialize its transmission queues.
+     */
     constructor() {
         super();
 
@@ -1213,8 +1216,10 @@ export class PostChannel extends BaseTelemetryPlugin implements IChannelControls
     }
 
     /**
-     * Start the queue manager to batch and send events via post.
-     * @param config - The core configuration.
+     * Initializes the OneCollector queue manager, transmission profiles and transport settings.
+     * @param coreConfig - SDK configuration including channel-specific transport options.
+     * @param core - Core providing configuration, diagnostics and notifications.
+     * @param extensions - Plugins registered with the core.
      */
     public initialize(coreConfig: IExtendedConfiguration, core: IAppInsightsCore, extensions: IPlugin[]) {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
@@ -1258,8 +1263,10 @@ export class PostChannel extends BaseTelemetryPlugin implements IChannelControls
     }
 
     /**
-    * Add handler to be executed with request response text.
-    */
+     * Add handler to be executed with request response text.
+     * @param responseHanlder - Callback that receives the response body as text.
+     * @returns A hook that removes the response handler.
+     */
     public addResponseHandler(responseHanlder: (responseText: string) => void): IUnloadHook {
         // @DynamicProtoStub - DO NOT add any code as this will be removed during packaging
         return null;

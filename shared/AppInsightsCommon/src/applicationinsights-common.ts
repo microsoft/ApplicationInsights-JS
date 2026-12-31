@@ -2,14 +2,13 @@
 // Licensed under the MIT License.
 
 /**
- * @deprecated The @microsoft/applicationinsights-common package has been merged
- * into @microsoft/applicationinsights-core-js for simplified dependency management
- * and improved tree-shaking capabilities.
+ * Compatibility exports for telemetry contracts, context and utility functions now maintained in
+ * [Application Insights Core](https://microsoft.github.io/ApplicationInsights-JS/webSdk/applicationinsights-core-js/).
  *
- * Please migrate your imports from "@microsoft/applicationinsights-common" to
- * "@microsoft/applicationinsights-core-js".
+ * @deprecated Change imports from `@microsoft/applicationinsights-common` to `@microsoft/applicationinsights-core-js`.
+ * This compatibility layer is maintained through version 3.x and scheduled for removal in 4.0.0.
  *
- * This compatibility layer will be maintained through version 3.x and removed in 4.0.0.
+ * @packageDocumentation
  */
 
 // Re-export everything from core for backward compatibility

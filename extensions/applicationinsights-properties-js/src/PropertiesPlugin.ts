@@ -35,13 +35,18 @@ const _defaultConfig: IConfigDefaults<IPropertiesConfig> = objDeepFreeze({
     getNewId: nullValue
 });
 
+/** Adds application, user, session, device and operation information to telemetry before transmission. */
 export default class PropertiesPlugin extends BaseTelemetryPlugin implements IPropertiesPlugin {
 
+    /** Shared context used to populate common fields on outgoing telemetry. */
     public context: IPropTelemetryContext;
 
+    /** Runs early so subsequent plugins receive telemetry with shared context. */
     public priority = 110;
+    /** Key used to look up the properties plugin and its `extensionConfig` settings. */
     public identifier = PropertiesPluginIdentifier;
 
+    /** Creates the properties plugin. The core supplies configuration and initializes the context when it is registered. */
     constructor() {
         super();
 
@@ -160,6 +165,13 @@ export default class PropertiesPlugin extends BaseTelemetryPlugin implements IPr
         });
     }
 
+    /**
+     * Creates the telemetry context and starts observing changes to the properties settings.
+     * @param config - SDK settings, including overrides for the properties plugin.
+     * @param core - Core that owns the telemetry pipeline.
+     * @param extensions - Plugins registered with the core.
+     * @param pluginChain - Chain used to find the next plugin during processing.
+     */
     public initialize(config: IConfiguration & IConfig, core: IAppInsightsCore, extensions: IPlugin[], pluginChain?:ITelemetryPluginChain) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging
     }
@@ -167,6 +179,7 @@ export default class PropertiesPlugin extends BaseTelemetryPlugin implements IPr
     /**
      * Add Part A fields to the event
      * @param event - The event that needs to be processed
+     * @param itemCtx - Context used to continue processing after enrichment.
      */
     public processTelemetry(event: ITelemetryItem, itemCtx?: IProcessTelemetryContext) {
         // @DynamicProtoStub -- DO NOT add any code as this will be removed during packaging

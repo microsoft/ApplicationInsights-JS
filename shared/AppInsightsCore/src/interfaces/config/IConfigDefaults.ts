@@ -5,11 +5,15 @@ import { IConfiguration } from "../ai/IConfiguration";
 
 /**
  * The type to identify whether the default value should be applied in preference to the provided value.
+ * @param value - Candidate setting to validate before applying a fallback.
  */
 export type IConfigCheckFn<V> = (value: V) => boolean;
 
 /**
  * The type which identifies the function use to validate the user supplied value
+ * @param value - Value supplied by the application.
+ * @param defValue - Default value for the setting.
+ * @param theConfig - Configuration containing the setting.
  */
 export type IConfigSetFn<T, V> = (value: any, defValue: V, theConfig: T) => V;
 
@@ -40,6 +44,7 @@ export interface IConfigDefaultCheck<T, V, C = IConfiguration> {
     /**
      * Use this check to determine the default fallback, default only checked whether the property isDefined,
      * therefore `null`; `""` are considered to be valid values.
+     * @param value - Candidate setting to validate before applying a fallback.
      */
     dfVal?: (value: any) => boolean;
 

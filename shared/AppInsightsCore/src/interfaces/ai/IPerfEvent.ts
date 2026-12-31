@@ -53,12 +53,15 @@ export interface IPerfEvent {
     isChildEvt: () => boolean;
 
     /**
-     * Get the names additional context associated with this perf event
+     * Returns the named context value associated with this performance event.
+     * @param key - Name of the context value to read.
      */
     getCtx?: (key: string) => any;
 
     /**
      * Set the named additional context to be associated with this perf event, this will replace any existing value
+     * @param key - Name of the context entry.
+     * @param value - Value to associate with this performance event.
      */
     setCtx?: (key: string, value: any) => void;
 

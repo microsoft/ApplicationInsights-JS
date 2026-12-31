@@ -26,16 +26,32 @@ export const enum eOfflineValue {
  * user state is set by the user
 */
 export interface IOfflineState {
+    /** Effective connectivity. Either input reporting offline makes this `false`. */
     readonly isOnline: boolean;
+    /** Runtime state reported by the browser's network APIs. */
     readonly rState: eOfflineValue; // runtime state
+    /** Application state supplied through `setOnlineState`. */
     readonly uState: eOfflineValue; // user state
 }
 
+/** Combines browser connectivity and application state and notifies listeners when effective connectivity changes. */
 export interface IOfflineListener {
+    /** Returns `false` when either the browser or the application reports that it is offline. */
     isOnline: () => boolean;
+    /** Returns whether the listener attached browser connectivity event handlers. */
     isListening: () => boolean;
+    /** Detaches the browser's online and offline event handlers. */
     unload: () => void;
+    /**
+     * Subscribes to changes in the effective online state.
+     * @param callback - Receives the resolved state and both contributing states.
+     * @returns A hook whose `rm()` method removes the subscription.
+     */
     addListener: (callback: OfflineCallback) => IUnloadHook;
+    /**
+     * Updates the application state without overriding a browser-reported outage.
+     * @param uState - Application connectivity state. Use `Unknown` to defer to the browser.
+     */
     setOnlineState : (uState: eOfflineValue) => void;
 }
 

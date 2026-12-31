@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+/** Device identifiers and characteristics available for enriching telemetry. */
 export interface IDevice {
     /**
      * The type for the current device.
