@@ -95,6 +95,7 @@ const defaultPostChannelConfig: IConfigDefaults<IChannelConfiguration> = objDeep
     addNoResponse: undefValue,
     maxEvtPerBatch: {isVal: isNumber, v: MaxNumberEventPerBatch},
     excludeCsMetaData: undefValue,
+    excludeNonPiiMetaData: undefValue,
     requestLimit: {} as IRequestSizeLimit
 });
 

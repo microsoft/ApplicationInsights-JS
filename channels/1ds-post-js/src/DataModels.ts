@@ -253,13 +253,19 @@ export interface IChannelConfiguration {
     /**
      * :warning: DO NOT USE THIS FLAG UNLESS YOU KNOW THAT PII DATA WILL NEVER BE INCLUDED IN THE EVENT!
      *
-     * [Optional] Flag to indicate whether the SDK should include the common schema metadata in the payload. Defaults to true.
-     * This flag is only applicable to the POST channel and will cause the SDK to exclude the common schema metadata from the payload,
-     * while this will reduce the size of the payload, also means that the data marked as PII will not be processed as PII by the backend
-     * and will not be included in the PII data purge process.
+     * [Optional] Disable all common schema metadata generation, including PII tags. Defaults to false.
+     * This takes precedence over `excludeNonPiiMetaData`. Without PII tags, the backend cannot identify
+     * those fields for PII processing or purge.
      * @since 4.1.0
      */
     excludeCsMetaData?: boolean;
+
+    /**
+     * [Optional] Generate common schema metadata only for properties marked with a PII value kind. Defaults to false.
+     * This omits type-only and customer content tags, not the property values or caller-supplied `ext.metadata`.
+     * Leave `excludeCsMetaData` disabled to retain PII tags.
+     */
+    excludeNonPiiMetaData?: boolean;
 
     /**
      * [Optional] Specify whether cross-site Access-Control fetch requests should include credentials such as cookies,

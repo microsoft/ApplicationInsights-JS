@@ -1,6 +1,6 @@
 import { AITestClass } from "@microsoft/ai-test-framework";
 import {
-    DiagnosticLogger, EventLatency, EventSendType, IEventProperty, SendRequestReason, _eInternalMessageId
+    DiagnosticLogger, EventLatency, EventSendType, IEventProperty, SendRequestReason, _eInternalMessageId, eEventPropertyType, eValueKind
 } from '@microsoft/applicationinsights-core-js';
 import { objDeepFreeze } from "@nevware21/ts-utils";
 import { IChannelConfiguration, IPostTransmissionTelemetryItem } from '../../../src/DataModels';
@@ -568,6 +568,90 @@ export class SerializerTest extends AITestClass {
 
                 let metaData = JSON.stringify(parsedEvent.ext.metadata);
                 QUnit.assert.equal(metaData, JSON.stringify(expectedMetaData), 'Checking: ' + metaData);
+            }
+        });
+
+        this.testCase({
+            name: "excludeNonPiiMetaData omits metadata for untagged and customer content fields without removing values",
+            test: () => {
+                let serializer = new Serializer(null, null, false, false, null, false, { excludeNonPiiMetaData: true });
+                let event = {
+                    name: "nonPii",
+                    ext: { app: { id: "example" } },
+                    baseData: { count: 42 },
+                    data: {
+                        counts: [1, 2],
+                        label: { value: "test", kind: eValueKind.NotSet, propertyType: eEventPropertyType.String },
+                        content: { value: "text", kind: eValueKind.CustomerContent_GenericContent }
+                    }
+                };
+
+                let parsed = JSON.parse(serializer.getEventBlob(event));
+                QUnit.assert.deepEqual(parsed.ext, { app: { id: "example" } });
+                QUnit.assert.deepEqual(parsed.data, { baseData: { count: 42 }, counts: [1, 2], label: "test", content: "text" });
+
+                let supplied = { metadata: { privLevel: 1 } };
+                let withMetadata = JSON.parse(serializer.getEventBlob({ name: "supplied", ext: supplied, data: event.data }));
+                QUnit.assert.deepEqual(withMetadata.ext, supplied, "Caller-supplied metadata is preserved without adding type tags");
+            }
+        });
+
+        this.testCase({
+            name: "excludeNonPiiMetaData retains only nested and compound PII tags even without an input extension",
+            test: () => {
+                let serializer = new Serializer(null, null, false, true, null, false, { excludeNonPiiMetaData: true });
+                let parsed = JSON.parse(serializer.getEventBlob({
+                    name: "mixed",
+                    baseData: { user: { id: { value: 123, kind: eValueKind.Pii_GenericData }, count: 3 } },
+                    data: { "network.ip": { value: "192.0.2.1", kind: eValueKind.Pii_IPV4AddressLegacy }, "network.time": 42 }
+                }));
+
+                QUnit.assert.deepEqual(parsed.ext.metadata, { f: {
+                    baseData: { f: { user: { f: { id: { t: 65 } } } } },
+                    network: { f: { ip: { t: 417 } } }
+                } });
+                QUnit.assert.deepEqual(parsed.data.baseData.user, { id: "123", count: 3 });
+                QUnit.assert.deepEqual(parsed.data.network, { ip: "192.0.2.1", time: 42 });
+            }
+        });
+
+        this.testCase({
+            name: "Default metadata without ext keeps all tags only when the event contains PII",
+            test: () => {
+                let serializer = new Serializer();
+                let event = {
+                    name: "mixed",
+                    baseData: { count: 42 },
+                    data: { id: { value: "test", kind: eValueKind.Pii_GenericData }, duration: 10 }
+                };
+                let parsed = JSON.parse(serializer.getEventBlob(event));
+                QUnit.assert.deepEqual(parsed.ext.metadata.f, {
+                    baseData: { f: { count: { t: 6 } } }, id: { t: 65 }, duration: { t: 6 }
+                });
+
+                event.data.id.kind = eValueKind.CustomerContent_GenericContent;
+                QUnit.assert.strictEqual(JSON.parse(serializer.getEventBlob(event)).ext, undefined);
+            }
+        });
+
+        this.testCase({
+            name: "IPv6 scrub and drop-value fields retain their PII tags with default and PII-only metadata",
+            test: () => {
+                let event = {
+                    name: "pii",
+                    data: {
+                        address: { value: "2001:db8::1", kind: eValueKind.Pii_IPv6ScrubLastHextets },
+                        user: { detail: { value: "sample", kind: eValueKind.Pii_DropValue } }
+                    }
+                };
+
+                let piiOnly = new Serializer(null, null, false, false, null, false, { excludeNonPiiMetaData: true });
+                for (let serializer of [new Serializer(), piiOnly]) {
+                    let parsed = JSON.parse(serializer.getEventBlob(event));
+                    QUnit.assert.strictEqual(parsed.data.address, "2001:db8::1");
+                    QUnit.assert.strictEqual(parsed.data.user.detail, "sample");
+                    QUnit.assert.deepEqual(parsed.ext.metadata.f, { address: { t: 449 }, user: { f: { detail: { t: 481 } } } });
+                }
             }
         });
 

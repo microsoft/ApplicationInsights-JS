@@ -146,7 +146,7 @@ export class ValueSanitizerTests extends AITestClass {
                     }
                 });
                 let valueKind = ValueKind.NotSet;
-                while (valueKind < ValueKind.Pii_IPV4AddressLegacy) {
+                while (valueKind <= ValueKind.Pii_DropValue) {
                     let event1 = TestHelper.mockEvent2(EventPersistence.Normal);
                     event1.data.evValue3 = {
                         value: 123,
@@ -219,7 +219,7 @@ export class ValueSanitizerTests extends AITestClass {
                     }
                 });
                 let valueKind = ValueKind.NotSet;
-                while (valueKind < ValueKind.Pii_IPV4AddressLegacy) {
+                while (valueKind <= ValueKind.Pii_DropValue) {
                     let event1 = TestHelper.mockEvent2(EventPersistence.Normal);
                     event1.data.evValue3 = {
                         value: 123,
@@ -292,7 +292,7 @@ export class ValueSanitizerTests extends AITestClass {
                     }
                 });
                 let valueKind = ValueKind.NotSet;
-                while (valueKind < ValueKind.Pii_IPV4AddressLegacy) {
+                while (valueKind <= ValueKind.Pii_DropValue) {
                     let event1 = TestHelper.mockEvent2(EventPersistence.Normal);
                     event1.data.evValue3 = {
                         value: 123,
