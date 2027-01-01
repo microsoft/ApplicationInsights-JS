@@ -1,6 +1,6 @@
 import { AITestClass, Assert } from '@microsoft/ai-test-framework';
 import { ApplicationInsights } from '../../../src/applicationinsights-web';
-import { eOTelSpanKind, eOTelSpanStatusCode, ITelemetryItem } from "@microsoft/applicationinsights-core-js";
+import { eOTelSpanKind, eOTelSpanStatusCode, ITelemetryItem, UrlRedactionOptions } from "@microsoft/applicationinsights-core-js";
 
 export class TelemetryItemGenerationTests extends AITestClass {
     private static readonly _instrumentationKey = 'b7170927-2d1c-44f1-acec-59f4e1751c11';
@@ -136,6 +136,36 @@ export class TelemetryItemGenerationTests extends AITestClass {
                 // Custom attributes should be in properties
                 Assert.equal(item.baseData.properties?.["custom.server.id"], "server-123",
                     "Custom attributes should be in properties");
+            }
+        });
+
+        this.testCase({
+            name: "SpanKind: SERVER span serializes the url with the configured redaction",
+            test: () => {
+                // Arrange
+                const url = "https://user:password@example.com/api?sig=sigValue&token=tokenValue";
+                const config = this._ai.core.config;
+                const sender = this._ai.getSender();
+                config.redactQueryParams = ["token"];
+                sender.pause();
+
+                const getSerializedUrl = (redactUrls: boolean | UrlRedactionOptions) => {
+                    config.redactUrls = redactUrls;
+                    const span = this._ai.startSpan("server-handler", {
+                        kind: eOTelSpanKind.SERVER,
+                        attributes: { "http.method": "GET", "http.url": url }
+                    });
+                    span?.end();
+
+                    const items = sender._buffer.getItems();
+                    return JSON.parse(items[items.length - 1].item).data.baseData.url;
+                };
+
+                // Act & Assert
+                Assert.equal(getSerializedUrl(false), url, "Disabled redaction should keep the url unchanged");
+                Assert.equal(getSerializedUrl(UrlRedactionOptions.replaceDefault),
+                    "https://REDACTED:REDACTED@example.com/api?sig=sigValue&token=REDACTED",
+                    "replaceDefault should redact only the credentials and the custom query parameter");
             }
         });
 
