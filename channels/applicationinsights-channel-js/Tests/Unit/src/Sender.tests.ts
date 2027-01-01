@@ -4010,6 +4010,42 @@ export class SenderTests extends AITestClass {
         });
 
         this.testCase({
+            name: "URL redaction: request envelopes honor runtime settings without a default second pass",
+            useFakeTimers: true,
+            test: () => {
+                const core = new AppInsightsCore();
+                core.initialize({
+                    instrumentationKey: "00000000-0000-0000-0000-000000000001",
+                    extensionConfig: { [this._sender.identifier]: { enableSessionStorageBuffer: false } },
+                    redactUrls: false,
+                    redactQueryParams: ["token"]
+                }, [this._sender]);
+                this.onDone(() => core.unload(false));
+                this._sender.pause();
+                const url = "https://alice:SECRET_PASSWORD@example.com/api?sig=SECRET_SIG&token=SECRET_CUSTOM&q=two%20words";
+                const redactedUser = url.replace("alice:SECRET_PASSWORD@", "REDACTED:REDACTED@");
+                const modes = [false, UrlRedactionOptions.false, UrlRedactionOptions.replaceDefault,
+                    UrlRedactionOptions.appendToDefault, UrlRedactionOptions.usernamePasswordOnly,
+                    UrlRedactionOptions.queryParamsOnly, true];
+                const expected = [url, url, redactedUser.replace("SECRET_CUSTOM", "REDACTED"),
+                    redactedUser.replace(/SECRET_[A-Z_]+/g, "REDACTED"), redactedUser,
+                    url.replace("SECRET_SIG", "REDACTED"), redactedUser.replace("SECRET_SIG", "REDACTED")];
+                arrForEach(modes, (mode, i) => {
+                    core.config.redactUrls = mode;
+                    core.track({
+                        name: "redaction",
+                        baseType: "RequestData",
+                        baseData: { id: "some id", name: "GET /api", url, success: true, responseCode: 200, duration: 123 }
+                    });
+                    const items = this._sender._buffer.getItems();
+                    QUnit.assert.equal(i + 1, items.length, "Each request produces one envelope");
+                    const data = JSON.parse(items[items.length - 1].item).data.baseData;
+                    QUnit.assert.equal(expected[i], data.url, "Serialized request url honors redaction mode " + mode);
+                });
+            }
+        });
+
+        this.testCase({
             name: "AppInsightsTests: When name is not provided, it is obtained from hostname",
             test: () => {
                 // setup

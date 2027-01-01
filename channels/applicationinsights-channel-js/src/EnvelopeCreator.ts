@@ -207,7 +207,8 @@ export function DependencyEnvelopeCreator(
     return _createEnvelope<IRemoteDependencyData>(logger, RemoteDependencyEnvelopeType, telemetryItem, data);
 }
 
-export function RequestEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any): IEnvelope {
+export function RequestEnvelopeCreator(
+    logger: IDiagnosticLogger, telemetryItem: ITelemetryItem, customUndefinedValue?: any, config?: IConfiguration): IEnvelope {
     EnvelopeCreatorInit(logger, telemetryItem);
 
     const customMeasurements = telemetryItem[strBaseData].measurements || {};
@@ -217,7 +218,8 @@ export function RequestEnvelopeCreator(logger: IDiagnosticLogger, telemetryItem:
         _convertPropsUndefinedToCustomDefinedValue(customProperties, customUndefinedValue);
     }
     const bd = telemetryItem[strBaseData] as IRequestTelemetry;
-    const requestData = createRequestData(logger, bd.id, bd.name, bd.duration, bd.success, bd.responseCode, bd.source, bd.url, customProperties, customMeasurements);
+    const requestData = createRequestData(logger, bd.id, bd.name, bd.duration, bd.success, bd.responseCode,
+        bd.source, bd.url, customProperties, customMeasurements, config);
     const data = _createData<IRequestData & ISerializable>(RequestDataType, requestData);
     return _createEnvelope<IRequestData & ISerializable>(logger, RequestEnvelopeType, telemetryItem, data);
 }
